@@ -111,7 +111,7 @@ class QuizController extends ChangeNotifier {
     _allCatalog = await _syllableRepo.loadAll();
     _catalogByKey = {for (final e in _allCatalog) e.key: e};
     _cachedStats = await _statsRepo.loadAllStats();
-    await _reloadPoolAndStartTurn(playAudio: _settings.autoPlay);
+    await _reloadPoolAndStartTurn(playAudio: true);
   }
 
   Future<void> updateSettings(AppSettings updated) async {
@@ -121,7 +121,7 @@ class QuizController extends ChangeNotifier {
     _settings = updated;
     await _statsRepo.saveSettings(updated);
     if (poolChanged) {
-      await _reloadPoolAndStartTurn(playAudio: _settings.autoPlay);
+      await _reloadPoolAndStartTurn(playAudio: true);
     } else {
       notifyListeners();
     }
@@ -221,7 +221,7 @@ class QuizController extends ChangeNotifier {
 
   Future<void> nextTurn() async {
     await audioService.clearTurnSources();
-    _startTurn(playAudio: _settings.autoPlay);
+    _startTurn(playAudio: true);
   }
 
   Future<void> playTarget() async {

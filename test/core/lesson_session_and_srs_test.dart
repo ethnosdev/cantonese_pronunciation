@@ -410,7 +410,6 @@ void main() {
       databaseHelper: dbHelper,
       supportDirProvider: () async => tempDir,
     );
-    await statsRepo.saveAutoPlay(false);
 
     // 7.1: syllableFinal locked, starts on Initial, blocks blank initial, guards Final taps.
     final ctrl71 = LessonSessionController(
@@ -483,5 +482,129 @@ void main() {
     expect(ctrl74.allowedEndings(), isEmpty);
     expect(ctrl74.allowedTones(), {1, 2, 3, 4, 5, 6});
     ctrl74.dispose();
+  });
+
+  test('LessonTrial.targetComponent is preserved across core, retry, cumulative review, and Daily Review', () async {
+    final catalog = [
+      ..._testCatalog(),
+      const SyllableEntry(
+        syllable: 'gaa1',
+        path: 'aa/1/gaa1.opus',
+        initial: 'g',
+        nucleus: 'aa',
+        coda: '',
+        tone: 1,
+        initialGroup: 0,
+        priority: 0,
+      ),
+      const SyllableEntry(
+        syllable: 'kaa1',
+        path: 'aa/1/kaa1.opus',
+        initial: 'k',
+        nucleus: 'aa',
+        coda: '',
+        tone: 1,
+        initialGroup: 0,
+        priority: 0,
+      ),
+      const SyllableEntry(
+        syllable: 'm4',
+        path: 'm/4/m4.opus',
+        initial: '',
+        nucleus: '',
+        coda: 'm',
+        tone: 4,
+        initialGroup: 0,
+        priority: 0,
+      ),
+      const SyllableEntry(
+        syllable: 'ng4',
+        path: 'ng/4/ng4.opus',
+        initial: '',
+        nucleus: '',
+        coda: 'ng',
+        tone: 4,
+        initialGroup: 0,
+        priority: 0,
+      ),
+    ];
+
+    // Core ChoiceCards + asRetry.
+    final coreSession = LessonSession.startLesson(
+      Curriculum.lessonById('u1_l1_high_vs_low')!,
+      catalog: catalog,
+      random: Random(1),
+    );
+    coreSession.completeHearAndCompare();
+    expect(coreSession.phase, SessionPhase.warmup);
+    // Warmup SameDifferent keeps targetComponent null (uses differentProperty).
+    expect(coreSession.currentTrial!.targetComponent, isNull);
+    expect(coreSession.currentTrial!.differentProperty, ComponentType.tone);
+    while (coreSession.phase == SessionPhase.warmup) {
+      coreSession.submitSameDifferent(pickedSame: true);
+      coreSession.advanceAfterFeedback();
+    }
+    final firstCore = coreSession.currentTrial!;
+    expect(firstCore.targetComponent, ComponentType.tone);
+    expect(firstCore.asRetry(1).targetComponent, ComponentType.tone);
+
+    // u6_l4_syllabic_nasals keeps targetComponent null for whole-base highlight.
+    final u6Session = LessonSession.startLesson(
+      Curriculum.lessonById('u6_l4_syllabic_nasals')!,
+      catalog: catalog,
+      random: Random(2),
+    );
+    u6Session.completeHearAndCompare();
+    while (u6Session.phase == SessionPhase.warmup) {
+      u6Session.submitSameDifferent(pickedSame: true);
+      u6Session.advanceAfterFeedback();
+    }
+    expect(u6Session.currentTrial!.targetComponent, isNull);
+
+    // Cumulative Review preserves per-source-lesson targetComponent.
+    final reviewSession = LessonSession.startLesson(
+      Curriculum.lessonById('u2_review')!,
+      catalog: catalog,
+      random: Random(3),
+    );
+    var sawTone = false;
+    var sawInitial = false;
+    while (reviewSession.phase == SessionPhase.trial) {
+      final t = reviewSession.currentTrial!;
+      if (t.sourceLessonId.startsWith('u1_')) {
+        expect(t.targetComponent, ComponentType.tone);
+        sawTone = true;
+      } else if (t.sourceLessonId.startsWith('u2_')) {
+        expect(t.targetComponent, ComponentType.initial);
+        sawInitial = true;
+      }
+      reviewSession.submitChoice(
+        t.choices.firstWhere((c) => c.value == t.expectedChoiceValue),
+      );
+      reviewSession.advanceAfterFeedback();
+    }
+    expect(sawTone, isTrue);
+    expect(sawInitial, isTrue);
+
+    // Daily Review preserves targetComponent from sourceLessonId spec.
+    final dailySession = LessonSession.startDailyReview(
+      [
+        ReviewItem(
+          skillId: 'u1_l1_high_vs_low:tone:1',
+          lessonId: 'u1_l1_high_vs_low',
+          targetType: 'tone',
+          targetValue: '1',
+          intervalStage: 0,
+          dueAt: currentNow.subtract(const Duration(hours: 1)),
+          lapses: 0,
+          lastReviewedAt: currentNow.subtract(const Duration(days: 1)),
+        ),
+      ],
+      catalog: catalog,
+      hideToneContours: false,
+      random: Random(4),
+      scheduler: ReviewScheduler(clock: () => currentNow),
+    );
+    expect(dailySession.currentTrial!.targetComponent, ComponentType.tone);
   });
 }

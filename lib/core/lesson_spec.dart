@@ -285,6 +285,7 @@ class LessonTrial {
     this.pairTarget,
     this.isSamePair,
     this.differentProperty,
+    this.targetComponent,
     this.isRetry = false,
     this.skillId,
     this.choices = const [],
@@ -298,6 +299,7 @@ class LessonTrial {
   final SyllableEntry? pairTarget;
   final bool? isSamePair;
   final ComponentType? differentProperty;
+  final ComponentType? targetComponent;
   final String promptText;
   final ExerciseFormat format;
   final DeckSource deckSource;
@@ -317,6 +319,7 @@ class LessonTrial {
       pairTarget: pairTarget,
       isSamePair: isSamePair,
       differentProperty: differentProperty,
+      targetComponent: targetComponent,
       promptText: promptText,
       format: format,
       deckSource: deckSource,

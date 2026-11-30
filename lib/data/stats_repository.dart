@@ -9,25 +9,21 @@ class AppSettings {
     this.tier = DatasetTier.pri0,
     this.constraintMode = ConstraintMode.test,
     this.focusFilter = const AllFilter(),
-    this.autoPlay = true,
   });
 
   final DatasetTier tier;
   final ConstraintMode constraintMode;
   final FocusFilter focusFilter;
-  final bool autoPlay;
 
   AppSettings copyWith({
     DatasetTier? tier,
     ConstraintMode? constraintMode,
     FocusFilter? focusFilter,
-    bool? autoPlay,
   }) {
     return AppSettings(
       tier: tier ?? this.tier,
       constraintMode: constraintMode ?? this.constraintMode,
       focusFilter: focusFilter ?? this.focusFilter,
-      autoPlay: autoPlay ?? this.autoPlay,
     );
   }
 }
@@ -41,7 +37,6 @@ class StatsRepository {
   static const String _keyTier = 'dataset_tier';
   static const String _keyMode = 'constraint_mode';
   static const String _keyFilter = 'focus_filter';
-  static const String _keyAutoPlay = 'auto_play';
   static const String _keyThemeMode = 'theme_mode';
 
   Future<void> recordAttempt(GradingResult result) async {
@@ -147,7 +142,6 @@ class StatsRepository {
       tier: DatasetTier.fromId(map[_keyTier]),
       constraintMode: ConstraintMode.fromId(map[_keyMode]),
       focusFilter: FocusFilter.fromId(map[_keyFilter]),
-      autoPlay: map[_keyAutoPlay] != 'false',
     );
   }
 
@@ -158,7 +152,6 @@ class StatsRepository {
         _keyTier: settings.tier.id,
         _keyMode: settings.constraintMode.id,
         _keyFilter: settings.focusFilter.id,
-        _keyAutoPlay: settings.autoPlay.toString(),
       };
       for (final entry in pairs.entries) {
         await txn.rawInsert(
@@ -194,22 +187,6 @@ class StatsRepository {
 
   Future<void> saveThemeMode(ThemeMode mode) async {
     await _saveSingleSetting(_keyThemeMode, mode.name);
-  }
-
-  Future<bool> loadAutoPlay() async {
-    final db = await _dbHelper.open();
-    final rows = await db.query(
-      'app_settings',
-      where: 'key = ?',
-      whereArgs: [_keyAutoPlay],
-      limit: 1,
-    );
-    if (rows.isEmpty) return true;
-    return rows.first['value'] != 'false';
-  }
-
-  Future<void> saveAutoPlay(bool autoPlay) async {
-    await _saveSingleSetting(_keyAutoPlay, autoPlay.toString());
   }
 
   Future<void> _saveSingleSetting(String key, String value) async {

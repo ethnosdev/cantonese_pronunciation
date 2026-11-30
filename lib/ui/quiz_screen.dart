@@ -170,7 +170,7 @@ class _QuizBody extends StatelessWidget {
   }
 }
 
-enum _MenuAction { toggleGuided, toggleAutoPlay, pickFocus, pickTier }
+enum _MenuAction { toggleGuided, pickFocus, pickTier }
 
 class _PracticeOptionsMenu extends StatelessWidget {
   const _PracticeOptionsMenu({required this.controller});
@@ -191,11 +191,6 @@ class _PracticeOptionsMenu extends StatelessWidget {
           value: _MenuAction.toggleGuided,
           checked: isGuided,
           child: const Text('Guided (dim invalid)'),
-        ),
-        CheckedPopupMenuItem(
-          value: _MenuAction.toggleAutoPlay,
-          checked: settings.autoPlay,
-          child: const Text('Auto-play'),
         ),
         const PopupMenuDivider(),
         PopupMenuItem(
@@ -222,10 +217,6 @@ class _PracticeOptionsMenu extends StatelessWidget {
             : ConstraintMode.guided;
         await controller.updateSettings(
           settings.copyWith(constraintMode: nextMode),
-        );
-      case _MenuAction.toggleAutoPlay:
-        await controller.updateSettings(
-          settings.copyWith(autoPlay: !settings.autoPlay),
         );
       case _MenuAction.pickFocus:
         final picked = await _showFocusPicker(context, settings.focusFilter);

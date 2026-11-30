@@ -75,7 +75,7 @@ void main() {
   );
 
   testWidgets(
-    'AppSettingsScreen persists ThemeMode, Auto-play, and resets progress',
+    'AppSettingsScreen persists ThemeMode, omits Auto-play toggle, and resets progress',
     (tester) async {
       final progressRepo = ProgressRepository(dbHelper);
       await tester.runAsync(() => progressRepo.ensureLesson1Unlocked());
@@ -96,6 +96,8 @@ void main() {
         () => Future<void>.delayed(const Duration(milliseconds: 50)),
       );
       await tester.pumpAndSettle();
+
+      expect(find.text('Auto-play syllable audio'), findsNothing);
 
       await tester.tap(find.text('Dark'));
       await tester.runAsync(

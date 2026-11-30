@@ -275,11 +275,9 @@ void main() {
         tier: DatasetTier.pri0And1,
         constraintMode: ConstraintMode.guided,
         focusFilter: TonesOnlyFilter(),
-        autoPlay: false,
       ),
     );
     expect(await statsRepo.loadThemeMode(), ThemeMode.dark);
-    expect(await statsRepo.loadAutoPlay(), isFalse);
 
     // Reset clears review items and re-unlocks Lesson 1.1 cleanly.
     await progressRepo.completeLessonAttempt(

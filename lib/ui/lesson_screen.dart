@@ -6,11 +6,13 @@ import 'package:material_ui/material_ui.dart';
 import '../core/curriculum.dart';
 import '../core/lesson_spec.dart';
 import '../state/lesson_session_controller.dart';
+import 'lesson/choice_cards_exercise_view.dart';
+import 'lesson/same_different_exercise_view.dart';
+import 'widgets/audio_error_banner.dart';
 import 'widgets/feedback_tone_wheel_panel.dart';
 import 'widgets/pitch_contour_painter.dart';
 import 'widgets/practice_slots_bar.dart';
 import 'widgets/practice_step_keyboard.dart';
-import 'widgets/uniform_two_column_grid.dart';
 
 /// Distraction-free runner for standard lessons and standalone Daily Review.
 class LessonScreen extends StatefulWidget {
@@ -184,38 +186,7 @@ class _LessonScreenState extends State<LessonScreen> {
                                     ctrl.phase == SessionPhase.feedback)
                                   _LessonProgressStrip(controller: ctrl),
                                 Expanded(
-                                  child:
-                                      ctrl.phase == SessionPhase.hearAndCompare
-                                      ? _HearAndCompareView(controller: ctrl)
-                                      : (ctrl.phase == SessionPhase.trial &&
-                                                ctrl.currentTrial?.format ==
-                                                    ExerciseFormat.slotAssembly
-                                            ? Padding(
-                                                padding:
-                                                    const EdgeInsets.fromLTRB(
-                                                      12,
-                                                      6,
-                                                      12,
-                                                      12,
-                                                    ),
-                                                child: _SlotAssemblyTrial(
-                                                  controller: ctrl,
-                                                  trial: ctrl.currentTrial!,
-                                                ),
-                                              )
-                                            : SingleChildScrollView(
-                                                padding:
-                                                    const EdgeInsets.fromLTRB(
-                                                      12,
-                                                      6,
-                                                      12,
-                                                      16,
-                                                    ),
-                                                child: _buildPhaseBody(
-                                                  context,
-                                                  ctrl,
-                                                ),
-                                              )),
+                                  child: _buildMainBody(context, ctrl),
                                 ),
                               ],
                             ),
@@ -235,7 +206,7 @@ class _LessonScreenState extends State<LessonScreen> {
     LessonSessionController controller,
     LessonSpec spec,
   ) async {
-    await controller.audioService.stop();
+    await controller.stopAudio();
     if (!context.mounted) return;
     final maxHeight = MediaQuery.sizeOf(context).height * 0.75;
     await showModalBottomSheet<void>(
@@ -296,26 +267,107 @@ class _LessonScreenState extends State<LessonScreen> {
     );
   }
 
-  Widget _buildPhaseBody(
+  Widget _buildMainBody(
     BuildContext context,
     LessonSessionController ctrl,
   ) {
     switch (ctrl.phase) {
       case SessionPhase.hearAndCompare:
         return _HearAndCompareView(controller: ctrl);
+      case SessionPhase.summary:
+        return SingleChildScrollView(
+          padding: const EdgeInsets.fromLTRB(12, 6, 12, 16),
+          child: _SummaryView(
+            controller: ctrl,
+            onRetryLesson: widget.onRetryLesson,
+            onOpenNextLesson: widget.onOpenNextLesson,
+            onReviewMore: widget.onReviewMore,
+            onBackToPath: () => Navigator.of(context).pop(),
+          ),
+        );
       case SessionPhase.warmup:
       case SessionPhase.trial:
-        return _ActiveTrialView(controller: ctrl);
       case SessionPhase.feedback:
-        return _FeedbackView(controller: ctrl);
-      case SessionPhase.summary:
-        return _SummaryView(
-          controller: ctrl,
-          onRetryLesson: widget.onRetryLesson,
-          onOpenNextLesson: widget.onOpenNextLesson,
-          onReviewMore: widget.onReviewMore,
-          onBackToPath: () => Navigator.of(context).pop(),
-        );
+        final trial = ctrl.currentTrial;
+        if (trial == null) return const SizedBox.shrink();
+        final fb = ctrl.phase == SessionPhase.feedback
+            ? ctrl.currentFeedback
+            : null;
+        switch (trial.format) {
+          case ExerciseFormat.choiceCards:
+            return ChoiceCardsExerciseView(
+              key: ValueKey(trial.trialId),
+              trial: trial,
+              feedback: fb,
+              displayedChoiceValue: ctrl.displayedFeedbackChoiceValue,
+              activePlayingChoiceValue: ctrl.activePlayingChoiceValue,
+              isAdvancing: ctrl.isAdvancing,
+              audioError: ctrl.audioError,
+              onReplayPrompt: ctrl.playCurrentPrompt,
+              onReplayDisplayed: ctrl.replayDisplayedChoice,
+              onSelectChoice: ctrl.submitChoice,
+              onRetapChoice: ctrl.retapChoice,
+              onNext: ctrl.advanceAfterFeedback,
+            );
+          case ExerciseFormat.sameDifferent:
+            return SameDifferentExerciseView(
+              key: ValueKey(trial.trialId),
+              trial: trial,
+              feedback: fb,
+              activePairClipIndex: ctrl.activePairClipIndex,
+              canSubmit: ctrl.canSubmitSameDifferent,
+              isAdvancing: ctrl.isAdvancing,
+              audioError: ctrl.audioError,
+              onPlayPair: ctrl.playPair,
+              onPlayClip: ctrl.playWarmupClip,
+              onSubmit: (pickedSame) =>
+                  ctrl.submitSameDifferent(pickedSame: pickedSame),
+              onNext: ctrl.advanceAfterFeedback,
+            );
+          case ExerciseFormat.slotAssembly:
+            if (ctrl.phase == SessionPhase.feedback &&
+                fb?.gradingResult != null) {
+              return SingleChildScrollView(
+                padding: const EdgeInsets.fromLTRB(12, 6, 12, 16),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    PracticeSlotsBar(
+                      draft: ctrl.draft,
+                      activeStep: null,
+                      result: fb!.gradingResult,
+                      lockedSteps: ctrl.lockedSteps,
+                      onSelectStep: (_) {},
+                    ),
+                    const SizedBox(height: 8),
+                    _FeedbackMotionWrapper(
+                      sequence: ctrl.feedbackSequence,
+                      isCorrect: fb.isCorrect,
+                      child: FeedbackToneWheelPanel(
+                        result: fb.gradingResult!,
+                        activeClipIndex: ctrl.activeFeedbackClipIndex,
+                        onPlayTarget: () =>
+                            ctrl.playComparisonClip(fb.target, 0),
+                        onPlayGuess: () {
+                          if (fb.guessedEntry != null) {
+                            ctrl.playComparisonClip(fb.guessedEntry!, 1);
+                          }
+                        },
+                        onPlayToneEntry: ctrl.playEntry,
+                        onNext: ctrl.advanceAfterFeedback,
+                      ),
+                    ),
+                  ],
+                ),
+              );
+            }
+            return Padding(
+              padding: const EdgeInsets.fromLTRB(12, 6, 12, 12),
+              child: _SlotAssemblyTrial(controller: ctrl, trial: trial),
+            );
+          case ExerciseFormat.hearAndCompare:
+            return _HearAndCompareView(controller: ctrl);
+        }
     }
   }
 }
@@ -439,7 +491,7 @@ class _HearAndCompareView extends StatelessWidget {
                   const SizedBox(height: 10),
                 ],
                 if (controller.audioError != null && cards.isNotEmpty) ...[
-                  _AudioErrorBanner(
+                  AudioErrorBanner(
                     message: controller.audioError!,
                     onRetry: () {
                       final idx =
@@ -559,392 +611,6 @@ class _HearCompareTile extends StatelessWidget {
   }
 }
 
-class _ActiveTrialView extends StatelessWidget {
-  const _ActiveTrialView({required this.controller});
-
-  final LessonSessionController controller;
-
-  @override
-  Widget build(BuildContext context) {
-    final trial = controller.currentTrial;
-    if (trial == null) return const SizedBox.shrink();
-
-    if (trial.format == ExerciseFormat.slotAssembly) {
-      return _SlotAssemblyTrial(controller: controller, trial: trial);
-    }
-    if (trial.format == ExerciseFormat.sameDifferent) {
-      return _SameDifferentTrial(controller: controller, trial: trial);
-    }
-    return _ChoiceCardsTrial(controller: controller, trial: trial);
-  }
-}
-
-class _SameDifferentTrial extends StatelessWidget {
-  const _SameDifferentTrial({required this.controller, required this.trial});
-
-  final LessonSessionController controller;
-  final LessonTrial trial;
-
-  @override
-  Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    final clipIdx = controller.activePairClipIndex;
-    final canAnswer = controller.canSubmitSameDifferent;
-
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        if (controller.audioError != null) ...[
-          _AudioErrorBanner(
-            message: controller.audioError!,
-            onRetry: controller.playPair,
-          ),
-          const SizedBox(height: 8),
-        ],
-        Text(
-          trial.promptText,
-          textAlign: TextAlign.center,
-          style: Theme.of(context).textTheme.titleLarge?.copyWith(
-            fontWeight: FontWeight.bold,
-          ),
-        ),
-        const SizedBox(height: 12),
-        Row(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            _ClipBadge(label: 'Clip A', active: clipIdx == 0),
-            const SizedBox(width: 12),
-            _ClipBadge(label: 'Clip B', active: clipIdx == 1),
-          ],
-        ),
-        const SizedBox(height: 12),
-        Center(
-          child: OutlinedButton.icon(
-            onPressed: controller.playPair,
-            icon: const Icon(Icons.replay),
-            label: const Text('Play Pair'),
-          ),
-        ),
-        if (!canAnswer)
-          Padding(
-            padding: const EdgeInsets.only(top: 6),
-            child: Text(
-              'Tap Play Pair first to hear both clips.',
-              textAlign: TextAlign.center,
-              style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                color: scheme.onSurfaceVariant,
-              ),
-            ),
-          ),
-        const SizedBox(height: 16),
-        _TactileChoiceButton(
-          label: 'Same',
-          subtitle: '',
-          enabled: canAnswer,
-          onTap: () => controller.submitSameDifferent(pickedSame: true),
-        ),
-        const SizedBox(height: 10),
-        _TactileChoiceButton(
-          label: 'Different',
-          subtitle: '',
-          enabled: canAnswer,
-          onTap: () => controller.submitSameDifferent(pickedSame: false),
-        ),
-      ],
-    );
-  }
-}
-
-class _ClipBadge extends StatelessWidget {
-  const _ClipBadge({required this.label, required this.active});
-
-  final String label;
-  final bool active;
-
-  @override
-  Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-      decoration: BoxDecoration(
-        color: active ? scheme.primaryContainer : scheme.surfaceContainerLow,
-        border: Border.all(
-          color: active ? scheme.primary : scheme.outlineVariant,
-        ),
-        borderRadius: BorderRadius.circular(20),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon(
-            Icons.volume_up,
-            size: 15,
-            color: active ? scheme.primary : scheme.onSurfaceVariant,
-          ),
-          const SizedBox(width: 6),
-          Text(
-            label,
-            style: Theme.of(context).textTheme.labelMedium?.copyWith(
-              fontWeight: active ? FontWeight.bold : FontWeight.normal,
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _ChoiceCardsTrial extends StatelessWidget {
-  const _ChoiceCardsTrial({required this.controller, required this.trial});
-
-  final LessonSessionController controller;
-  final LessonTrial trial;
-
-  @override
-  Widget build(BuildContext context) {
-    final useTwoColumns = trial.choices.length >= 4;
-
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        if (controller.audioError != null) ...[
-          _AudioErrorBanner(
-            message: controller.audioError!,
-            onRetry: controller.playCurrentPrompt,
-          ),
-          const SizedBox(height: 8),
-        ],
-        Center(
-          child: FilledButton.tonalIcon(
-            onPressed: controller.playCurrentPrompt,
-            icon: const Icon(Icons.volume_up),
-            label: const Text('Replay'),
-          ),
-        ),
-        const SizedBox(height: 12),
-        Text(
-          trial.promptText,
-          textAlign: TextAlign.center,
-          style: Theme.of(context).textTheme.titleMedium?.copyWith(
-            fontWeight: FontWeight.bold,
-          ),
-        ),
-        const SizedBox(height: 12),
-        if (!useTwoColumns)
-          for (var i = 0; i < trial.choices.length; i++) ...[
-            if (i > 0) const SizedBox(height: 10),
-            _ChoiceCardTile(
-              option: trial.choices[i],
-              showContour: trial.showContoursOnButtons,
-              onTap: () => controller.submitChoice(trial.choices[i]),
-            ),
-          ]
-        else
-          UniformTwoColumnGrid(
-            spacing: 8,
-            runSpacing: 8,
-            minTileHeight: 68,
-            children: [
-              for (final option in trial.choices)
-                _ChoiceCardTile(
-                  option: option,
-                  showContour: trial.showContoursOnButtons,
-                  isGridTile: true,
-                  onTap: () => controller.submitChoice(option),
-                ),
-            ],
-          ),
-      ],
-    );
-  }
-}
-
-class _ChoiceCardTile extends StatelessWidget {
-  const _ChoiceCardTile({
-    required this.option,
-    required this.showContour,
-    this.isGridTile = false,
-    required this.onTap,
-  });
-
-  final ChoiceOption option;
-  final bool showContour;
-  final bool isGridTile;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    final scale = MediaQuery.textScalerOf(context).scale(1.0).clamp(1.0, 2.0);
-    final minHeight = isGridTile ? 82.0 * scale : 64.0;
-
-    return Material(
-      color: scheme.surface,
-      borderRadius: BorderRadius.circular(12),
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(12),
-        child: ConstrainedBox(
-          constraints: BoxConstraints(minHeight: minHeight),
-          child: Container(
-            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
-            decoration: BoxDecoration(
-              border: Border.all(color: scheme.outlineVariant, width: 1.3),
-              borderRadius: BorderRadius.circular(12),
-            ),
-            child: option.tone != null
-                ? _buildToneContent(scheme)
-                : _buildSoundContent(context, scheme),
-          ),
-        ),
-      ),
-    );
-  }
-
-  Widget _buildToneContent(ColorScheme scheme) {
-    final tone = option.tone!;
-    final name = Curriculum.tonePlainNames[tone] ?? option.label;
-    return Column(
-      mainAxisAlignment: MainAxisAlignment.center,
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Text(
-          '$tone',
-          textAlign: TextAlign.center,
-          style: const TextStyle(fontSize: 22, fontWeight: FontWeight.bold),
-        ),
-        const SizedBox(height: 2),
-        FittedBox(
-          fit: BoxFit.scaleDown,
-          child: Text(
-            name,
-            maxLines: 1,
-            textAlign: TextAlign.center,
-            style: TextStyle(
-              fontSize: 15,
-              fontWeight: FontWeight.w600,
-              color: scheme.onSurfaceVariant,
-            ),
-          ),
-        ),
-        if (showContour) ...[
-          const SizedBox(height: 6),
-          PitchContourBox(
-            tone: tone,
-            isCheckedTone: option.isCheckedTone,
-            width: 44,
-            height: 20,
-          ),
-        ],
-      ],
-    );
-  }
-
-  Widget _buildSoundContent(BuildContext context, ColorScheme scheme) {
-    return Center(
-      child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          FittedBox(
-            fit: BoxFit.scaleDown,
-            child: Text(
-              option.label,
-              maxLines: 1,
-              textAlign: TextAlign.center,
-              style: Theme.of(
-                context,
-              ).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.bold),
-            ),
-          ),
-          if (option.subtitle != null && option.subtitle!.isNotEmpty) ...[
-            const SizedBox(height: 2),
-            Text(
-              option.subtitle!,
-              textAlign: TextAlign.center,
-              style: Theme.of(
-                context,
-              ).textTheme.bodySmall?.copyWith(color: scheme.onSurfaceVariant),
-            ),
-          ],
-        ],
-      ),
-    );
-  }
-}
-
-class _TactileChoiceButton extends StatelessWidget {
-  const _TactileChoiceButton({
-    required this.label,
-    required this.subtitle,
-    required this.enabled,
-    required this.onTap,
-  });
-
-  final String label;
-  final String subtitle;
-  final bool enabled;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    return Material(
-      color: enabled ? scheme.surface : scheme.surfaceContainerLow,
-      borderRadius: BorderRadius.circular(12),
-      child: InkWell(
-        onTap: enabled ? onTap : null,
-        borderRadius: BorderRadius.circular(12),
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(minHeight: 60),
-          child: Container(
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-            decoration: BoxDecoration(
-              border: Border.all(
-                color: enabled
-                    ? scheme.outline
-                    : scheme.outlineVariant.withValues(alpha: 0.5),
-                width: 1.3,
-              ),
-              borderRadius: BorderRadius.circular(12),
-            ),
-            child: Row(
-              children: [
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Text(
-                        label,
-                        style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                          fontWeight: FontWeight.bold,
-                          color: enabled ? null : scheme.onSurfaceVariant,
-                        ),
-                      ),
-                      if (subtitle.isNotEmpty)
-                        Text(
-                          subtitle,
-                          style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                            color: scheme.onSurfaceVariant,
-                          ),
-                        ),
-                    ],
-                  ),
-                ),
-                Icon(
-                  Icons.chevron_right,
-                  color: enabled ? scheme.primary : scheme.outline,
-                ),
-              ],
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
 class _SlotAssemblyTrial extends StatelessWidget {
   const _SlotAssemblyTrial({required this.controller, required this.trial});
 
@@ -958,7 +624,7 @@ class _SlotAssemblyTrial extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         if (controller.audioError != null) ...[
-          _AudioErrorBanner(
+          AudioErrorBanner(
             message: controller.audioError!,
             onRetry: controller.playCurrentPrompt,
           ),
@@ -1018,59 +684,6 @@ class _SlotAssemblyTrial extends StatelessWidget {
   }
 }
 
-class _FeedbackView extends StatelessWidget {
-  const _FeedbackView({required this.controller});
-
-  final LessonSessionController controller;
-
-  @override
-  Widget build(BuildContext context) {
-    final fb = controller.currentFeedback;
-    if (fb == null) return const SizedBox.shrink();
-
-    if (fb.gradingResult != null) {
-      return Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          PracticeSlotsBar(
-            draft: controller.draft,
-            activeStep: null,
-            result: fb.gradingResult,
-            lockedSteps: controller.lockedSteps,
-            onSelectStep: (_) {},
-          ),
-          const SizedBox(height: 8),
-          _FeedbackMotionWrapper(
-            sequence: controller.feedbackSequence,
-            isCorrect: fb.isCorrect,
-            child: FeedbackToneWheelPanel(
-              result: fb.gradingResult!,
-              activeClipIndex: controller.activeFeedbackClipIndex,
-              onPlayTarget: () => controller.playComparisonClip(fb.target, 0),
-              onPlayGuess: () {
-                if (fb.guessedEntry != null) {
-                  controller.playComparisonClip(fb.guessedEntry!, 1);
-                }
-              },
-              onPlayToneEntry: controller.playEntry,
-              onNext: controller.advanceAfterFeedback,
-            ),
-          ),
-        ],
-      );
-    }
-
-    return _FeedbackMotionWrapper(
-      sequence: controller.feedbackSequence,
-      isCorrect: fb.isCorrect,
-      child: _InlineComparisonFeedbackCard(
-        controller: controller,
-        feedback: fb,
-      ),
-    );
-  }
-}
-
 class _FeedbackMotionWrapper extends StatelessWidget {
   const _FeedbackMotionWrapper({
     required this.sequence,
@@ -1098,229 +711,6 @@ class _FeedbackMotionWrapper extends StatelessWidget {
         return Transform.translate(offset: Offset(dx, 0), child: body);
       },
       child: child,
-    );
-  }
-}
-
-class _InlineComparisonFeedbackCard extends StatelessWidget {
-  const _InlineComparisonFeedbackCard({
-    required this.controller,
-    required this.feedback,
-  });
-
-  final LessonSessionController controller;
-  final TrialFeedback feedback;
-
-  @override
-  Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    final ok = feedback.isCorrect;
-    final isChecked = const {'p', 't', 'k'}.contains(feedback.target.coda);
-    final activeSlot = controller.activeFeedbackClipIndex;
-
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.all(14),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Row(
-              children: [
-                Icon(
-                  ok ? Icons.check_circle : Icons.cancel,
-                  color: ok ? scheme.primary : scheme.error,
-                ),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: Text(
-                    ok ? 'Correct' : 'Not quite',
-                    style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                      fontWeight: FontWeight.bold,
-                      color: ok ? scheme.primary : scheme.error,
-                    ),
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 10),
-            if (feedback.isWarmup && feedback.pairEntry != null) ...[
-              Text(
-                '${feedback.isSamePair == true ? "Same" : "Different"} '
-                '${feedback.differentProperty?.shortLabel ?? ""}: '
-                '${feedback.target.syllable} vs. ${feedback.pairEntry!.syllable}',
-                style: Theme.of(context).textTheme.bodyMedium,
-              ),
-              const SizedBox(height: 10),
-              OutlinedButton.icon(
-                onPressed: controller.playPair,
-                icon: const Icon(Icons.replay),
-                label: const Text('Play Pair Again'),
-              ),
-            ] else ...[
-              _ComparisonRow(
-                roleLabel: 'Target',
-                syllable: feedback.target.syllable,
-                detailLabel:
-                    feedback.expectedChoice?.label ??
-                    Curriculum.plainToneLabel(feedback.target.tone),
-                tone: feedback.target.tone,
-                isCheckedTone: isChecked,
-                showContour: feedback.showToneContours,
-                isCorrectHighlight: true,
-                isPlaying: activeSlot == 0,
-                isDimmed: activeSlot != null && activeSlot != 0,
-                onPlay: () => controller.playComparisonClip(feedback.target, 0),
-              ),
-              if (!ok) ...[
-                const SizedBox(height: 8),
-                _ComparisonRow(
-                  roleLabel: 'Your Guess',
-                  syllable: feedback.guessedEntry?.syllable ?? '—',
-                  detailLabel: feedback.selectedChoice?.label ?? '',
-                  tone:
-                      feedback.guessedEntry?.tone ??
-                      feedback.selectedChoice?.tone,
-                  isCheckedTone: const {'p', 't', 'k'}.contains(
-                    feedback.guessedEntry?.coda ?? '',
-                  ),
-                  showContour: feedback.showToneContours,
-                  isCorrectHighlight: false,
-                  isPlaying: activeSlot == 1,
-                  isDimmed: activeSlot != null && activeSlot != 1,
-                  onPlay: feedback.guessedEntry != null
-                      ? () => controller.playComparisonClip(
-                          feedback.guessedEntry!,
-                          1,
-                        )
-                      : null,
-                ),
-              ],
-            ],
-            const SizedBox(height: 14),
-            ConstrainedBox(
-              constraints: const BoxConstraints(minHeight: 44),
-              child: FilledButton(
-                onPressed: controller.advanceAfterFeedback,
-                child: const Text('Next'),
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-class _ComparisonRow extends StatelessWidget {
-  const _ComparisonRow({
-    required this.roleLabel,
-    required this.syllable,
-    required this.detailLabel,
-    required this.tone,
-    required this.isCheckedTone,
-    required this.showContour,
-    required this.isCorrectHighlight,
-    this.isPlaying = false,
-    this.isDimmed = false,
-    required this.onPlay,
-  });
-
-  final String roleLabel;
-  final String syllable;
-  final String detailLabel;
-  final int? tone;
-  final bool isCheckedTone;
-  final bool showContour;
-  final bool isCorrectHighlight;
-  final bool isPlaying;
-  final bool isDimmed;
-  final VoidCallback? onPlay;
-
-  @override
-  Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    final baseFill = isCorrectHighlight
-        ? scheme.primaryContainer
-        : scheme.errorContainer;
-    final bgColor = isPlaying ? baseFill : baseFill.withValues(alpha: 0.35);
-    final borderColor = isCorrectHighlight ? scheme.primary : scheme.error;
-
-    return AnimatedOpacity(
-      duration: const Duration(milliseconds: 120),
-      opacity: isDimmed ? 0.52 : 1.0,
-      child: Semantics(
-        button: onPlay != null,
-        label: onPlay != null ? 'Play $roleLabel' : null,
-        child: AnimatedContainer(
-          duration: const Duration(milliseconds: 120),
-          decoration: BoxDecoration(
-            color: bgColor,
-            border: Border.all(
-              color: borderColor,
-              width: isPlaying ? 2.5 : 1.0,
-            ),
-            borderRadius: BorderRadius.circular(10),
-            boxShadow: isPlaying
-                ? [
-                    BoxShadow(
-                      color: borderColor.withValues(alpha: 0.35),
-                      blurRadius: 10,
-                      spreadRadius: 1,
-                    ),
-                  ]
-                : const [],
-          ),
-          child: Material(
-            color: Colors.transparent,
-            borderRadius: BorderRadius.circular(10),
-            child: InkWell(
-              onTap: onPlay,
-              borderRadius: BorderRadius.circular(10),
-              child: Padding(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 12,
-                  vertical: 10,
-                ),
-                child: Row(
-                  children: [
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            '$roleLabel · $syllable',
-                            style: Theme.of(context).textTheme.bodyMedium
-                                ?.copyWith(color: scheme.onSurfaceVariant),
-                          ),
-                          Text(
-                            detailLabel,
-                            style: Theme.of(context).textTheme.titleMedium
-                                ?.copyWith(fontWeight: FontWeight.bold),
-                          ),
-                        ],
-                      ),
-                    ),
-                    if (showContour && tone != null) ...[
-                      const SizedBox(width: 8),
-                      PitchContourBox(
-                        tone: tone!,
-                        isCheckedTone: isCheckedTone,
-                        color: borderColor,
-                        width: 44,
-                        height: 24,
-                      ),
-                    ],
-                    if (onPlay != null) ...[
-                      const SizedBox(width: 10),
-                      Icon(Icons.volume_up, color: borderColor),
-                    ],
-                  ],
-                ),
-              ),
-            ),
-          ),
-        ),
-      ),
     );
   }
 }
@@ -1493,40 +883,6 @@ class _SummaryView extends StatelessWidget {
             ),
           ],
         ),
-      ),
-    );
-  }
-}
-
-class _AudioErrorBanner extends StatelessWidget {
-  const _AudioErrorBanner({required this.message, required this.onRetry});
-
-  final String message;
-  final VoidCallback onRetry;
-
-  @override
-  Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-      decoration: BoxDecoration(
-        color: scheme.errorContainer,
-        borderRadius: BorderRadius.circular(8),
-      ),
-      child: Row(
-        children: [
-          Icon(Icons.error_outline, size: 18, color: scheme.onErrorContainer),
-          const SizedBox(width: 8),
-          Expanded(
-            child: Text(
-              message,
-              style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                color: scheme.onErrorContainer,
-              ),
-            ),
-          ),
-          TextButton(onPressed: onRetry, child: const Text('Retry Audio')),
-        ],
       ),
     );
   }

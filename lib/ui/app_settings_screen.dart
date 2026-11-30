@@ -23,32 +23,9 @@ class AppSettingsScreen extends StatefulWidget {
 }
 
 class _AppSettingsScreenState extends State<AppSettingsScreen> {
-  bool _autoPlay = true;
-  bool _loading = true;
-
-  @override
-  void initState() {
-    super.initState();
-    _load();
-  }
-
-  Future<void> _load() async {
-    final autoPlay = await widget.statsRepository.loadAutoPlay();
-    if (!mounted) return;
-    setState(() {
-      _autoPlay = autoPlay;
-      _loading = false;
-    });
-  }
-
   Future<void> _setTheme(ThemeMode mode) async {
     widget.themeNotifier.value = mode;
     await widget.statsRepository.saveThemeMode(mode);
-  }
-
-  Future<void> _setAutoPlay(bool value) async {
-    setState(() => _autoPlay = value);
-    await widget.statsRepository.saveAutoPlay(value);
   }
 
   Future<void> _confirmResetProgress() async {
@@ -76,9 +53,9 @@ class _AppSettingsScreenState extends State<AppSettingsScreen> {
       await widget.progressRepository.resetLearningProgress();
       widget.onProgressReset?.call();
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Learning progress reset.')),
-      );
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(const SnackBar(content: Text('Learning progress reset.')));
     }
   }
 
@@ -89,69 +66,54 @@ class _AppSettingsScreenState extends State<AppSettingsScreen> {
       body: Center(
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 520),
-          child: _loading
-              ? const Center(child: CircularProgressIndicator())
-              : ListView(
-                  padding: const EdgeInsets.all(16),
-                  children: [
-                    Text(
-                      'Appearance',
-                      style: Theme.of(context).textTheme.titleMedium,
-                    ),
-                    const SizedBox(height: 8),
-                    ValueListenableBuilder<ThemeMode>(
-                      valueListenable: widget.themeNotifier,
-                      builder: (context, currentMode, _) {
-                        return SegmentedButton<ThemeMode>(
-                          segments: const [
-                            ButtonSegment(
-                              value: ThemeMode.system,
-                              label: Text('System'),
-                              icon: Icon(Icons.brightness_auto_outlined),
-                            ),
-                            ButtonSegment(
-                              value: ThemeMode.light,
-                              label: Text('Light'),
-                              icon: Icon(Icons.light_mode_outlined),
-                            ),
-                            ButtonSegment(
-                              value: ThemeMode.dark,
-                              label: Text('Dark'),
-                              icon: Icon(Icons.dark_mode_outlined),
-                            ),
-                          ],
-                          selected: {currentMode},
-                          onSelectionChanged: (sel) => _setTheme(sel.first),
-                        );
-                      },
-                    ),
-                    const SizedBox(height: 16),
-                    Text(
-                      'Audio',
-                      style: Theme.of(context).textTheme.titleMedium,
-                    ),
-                    SwitchListTile(
-                      contentPadding: EdgeInsets.zero,
-                      title: const Text('Auto-play syllable audio'),
-                      subtitle: const Text(
-                        'Play each listening prompt automatically when a trial starts',
+          child: ListView(
+            padding: const EdgeInsets.all(16),
+            children: [
+              Text(
+                'Appearance',
+                style: Theme.of(context).textTheme.titleMedium,
+              ),
+              const SizedBox(height: 8),
+              ValueListenableBuilder<ThemeMode>(
+                valueListenable: widget.themeNotifier,
+                builder: (context, currentMode, _) {
+                  return SegmentedButton<ThemeMode>(
+                    segments: const [
+                      ButtonSegment(
+                        value: ThemeMode.system,
+                        label: Text('System'),
+                        icon: Icon(Icons.brightness_auto_outlined),
                       ),
-                      value: _autoPlay,
-                      onChanged: _setAutoPlay,
-                    ),
-                    const Divider(height: 28),
-                    Text(
-                      'Progress Data',
-                      style: Theme.of(context).textTheme.titleMedium,
-                    ),
-                    const SizedBox(height: 8),
-                    OutlinedButton.icon(
-                      onPressed: _confirmResetProgress,
-                      icon: const Icon(Icons.restart_alt),
-                      label: const Text('Reset Learning Progress'),
-                    ),
-                  ],
-                ),
+                      ButtonSegment(
+                        value: ThemeMode.light,
+                        label: Text('Light'),
+                        icon: Icon(Icons.light_mode_outlined),
+                      ),
+                      ButtonSegment(
+                        value: ThemeMode.dark,
+                        label: Text('Dark'),
+                        icon: Icon(Icons.dark_mode_outlined),
+                      ),
+                    ],
+                    selected: {currentMode},
+                    onSelectionChanged: (sel) => _setTheme(sel.first),
+                  );
+                },
+              ),
+              const SizedBox(height: 16),
+              const Divider(height: 28),
+              Text(
+                'Progress Data',
+                style: Theme.of(context).textTheme.titleMedium,
+              ),
+              const SizedBox(height: 8),
+              OutlinedButton.icon(
+                onPressed: _confirmResetProgress,
+                icon: const Icon(Icons.restart_alt),
+                label: const Text('Reset Learning Progress'),
+              ),
+            ],
+          ),
         ),
       ),
     );

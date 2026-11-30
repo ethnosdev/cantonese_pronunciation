@@ -222,6 +222,7 @@ class LessonSession {
           deckSource: DeckSource.review,
           sourceLessonId: spec.id,
           skillId: item.skillId,
+          targetComponent: spec.targetComponent,
           choices: choices,
           statsComponents: spec.targetComponent != null
               ? [spec.targetComponent!]
@@ -717,6 +718,7 @@ class LessonSession {
             deckSource: DeckSource.core,
             sourceLessonId: spec.id,
             differentProperty: spec.differentProperty,
+            targetComponent: spec.targetComponent,
             choices: choices,
             statsComponents: spec.targetComponent != null
                 ? [spec.targetComponent!]
@@ -862,6 +864,7 @@ class LessonSession {
           deckSource: combined[i].deckSource,
           sourceLessonId: combined[i].sourceLessonId,
           differentProperty: combined[i].differentProperty,
+          targetComponent: combined[i].targetComponent,
           choices: combined[i].choices,
           statsComponents: combined[i].statsComponents,
           showContoursOnButtons: false,
@@ -942,6 +945,7 @@ class LessonSession {
           deckSource: DeckSource.core,
           sourceLessonId: src.id,
           differentProperty: src.differentProperty,
+          targetComponent: src.targetComponent,
           choices: choices,
           statsComponents: src.targetComponent != null
               ? [src.targetComponent!]
