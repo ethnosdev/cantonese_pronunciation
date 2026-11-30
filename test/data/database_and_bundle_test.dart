@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:archive/archive.dart';
 import 'package:cantonese_pronunciation/core/curriculum.dart';
@@ -11,10 +12,7 @@ import 'package:cantonese_pronunciation/data/progress_repository.dart';
 import 'package:cantonese_pronunciation/data/stats_repository.dart';
 import 'package:cantonese_pronunciation/data/syllable_repository.dart';
 import 'package:cantonese_pronunciation/state/bundle_controller.dart';
-import 'package:crypto/crypto.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:http/http.dart' as http;
-import 'package:http/testing.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:path/path.dart' as p;
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
@@ -51,7 +49,6 @@ void main() {
 
   late Directory rootDir;
   late Directory supportDir;
-  late Directory tempDir;
   late DatabaseHelper dbHelper;
   late SyllableRepository syllableRepo;
   late StatsRepository statsRepo;
@@ -83,7 +80,6 @@ void main() {
   setUp(() async {
     rootDir = await Directory.systemTemp.createTemp('cantonese_test_');
     supportDir = Directory(p.join(rootDir.path, 'support'))..createSync();
-    tempDir = Directory(p.join(rootDir.path, 'temp'))..createSync();
     excludedPaths.clear();
     dbHelper = DatabaseHelper(
       factory: databaseFactoryFfi,
@@ -100,39 +96,32 @@ void main() {
     }
   });
 
-  test('installs valid zip, verifies offline with zero HTTP calls, and preserves stats on repair', () async {
-    final zipBytes = _buildTestZip(syllables: sampleEntries);
-    final sha = sha256.convert(zipBytes).toString();
+  test('installs valid bundled zip, verifies offline with zero reloads, and preserves stats on repair', () async {
+    final zipBytes = Uint8List.fromList(_buildTestZip(syllables: sampleEntries));
 
-    var httpCalls = 0;
-    final client = MockClient((request) async {
-      httpCalls++;
-      return http.Response.bytes(zipBytes, 200);
-    });
-
+    var assetLoads = 0;
     final repo = AudioBundleRepository(
       syllableRepository: syllableRepo,
       databaseHelper: dbHelper,
-      httpClient: client,
+      assetZipLoader: () async {
+        assetLoads++;
+        return zipBytes;
+      },
       supportDirProvider: () async => supportDir,
-      tempDirProvider: () async => tempDir,
       excludeFromBackup: (path) async => excludedPaths.add(path),
       freeSpaceProvider: (_) async => 200 * 1024 * 1024,
-      bundleUrl: 'https://example.r2.dev/test.zip',
-      expectedByteSize: zipBytes.length,
-      expectedSha256: sha,
       expectedFileCount: 2,
     );
 
     expect(await repo.isBundleReady(), isFalse);
     await repo.installOrRepair(onProgress: (_, _) {});
-    expect(httpCalls, 1);
+    expect(assetLoads, 1);
     expect(await repo.isBundleReady(), isTrue);
     expect(excludedPaths.length, 2);
 
-    // Offline readiness check makes zero HTTP requests.
+    // Offline readiness check makes zero extra asset loads.
     expect(await repo.isBundleReady(), isTrue);
-    expect(httpCalls, 1);
+    expect(assetLoads, 1);
 
     // Record stats + settings, then repair and verify stats remain intact.
     await statsRepo.recordAttempt(
@@ -172,7 +161,7 @@ void main() {
     );
 
     await repo.installOrRepair(onProgress: (_, _) {});
-    expect(httpCalls, 2);
+    expect(assetLoads, 2);
     expect((await statsRepo.loadTopConfusions()).first.count, 1);
     expect(
       (await statsRepo.loadSettings()).constraintMode,
@@ -180,59 +169,63 @@ void main() {
     );
   });
 
-  test('rejects SHA-256 mismatch, Zip-Slip path escape, and keeps prior bundle on repair failure', () async {
-    final goodZip = _buildTestZip(syllables: sampleEntries);
-    final goodSha = sha256.convert(goodZip).toString();
+  test('auto-extracts on checkInitialStatus, triggers re-extract on version bump, and rejects Zip-Slip', () async {
+    final goodZip = Uint8List.fromList(_buildTestZip(syllables: sampleEntries));
 
-    var serveBad = false;
-    final badHashRepo = AudioBundleRepository(
+    var failLoad = false;
+    final repo = AudioBundleRepository(
       syllableRepository: syllableRepo,
       databaseHelper: dbHelper,
-      httpClient: MockClient((_) async {
-        if (serveBad) return http.Response('Network error', 500);
-        return http.Response.bytes(goodZip, 200);
-      }),
+      assetZipLoader: () async {
+        if (failLoad) throw StateError('Asset load error');
+        return goodZip;
+      },
       supportDirProvider: () async => supportDir,
-      tempDirProvider: () async => tempDir,
       excludeFromBackup: (_) async {},
       freeSpaceProvider: (_) async => 200 * 1024 * 1024,
-      bundleUrl: 'https://example.r2.dev/test.zip',
-      expectedByteSize: goodZip.length,
-      expectedSha256: goodSha,
       expectedFileCount: 2,
     );
 
-    final controller = BundleController(badHashRepo);
+    final controller = BundleController(repo);
     await controller.checkInitialStatus();
-    expect(controller.status, BundleStatus.missing);
-
-    await controller.installOrRepair();
     expect(controller.hasUsableBundle, isTrue);
     expect(controller.status, BundleStatus.ready);
 
-    // Non-blocking repair failure leaves hasUsableBundle true.
-    serveBad = true;
+    // Bumping expectedBundleVersion marks the existing installation stale.
+    final v2Repo = AudioBundleRepository(
+      syllableRepository: syllableRepo,
+      databaseHelper: dbHelper,
+      assetZipLoader: () async => goodZip,
+      supportDirProvider: () async => supportDir,
+      excludeFromBackup: (_) async {},
+      freeSpaceProvider: (_) async => 200 * 1024 * 1024,
+      expectedBundleVersion: 2,
+      expectedFileCount: 2,
+    );
+    expect(await v2Repo.isBundleReady(), isFalse);
+
+    // Failure on forced re-extract enters error state cleanly.
+    failLoad = true;
     await controller.installOrRepair();
-    expect(controller.hasUsableBundle, isTrue);
-    expect(controller.repairError, isNotNull);
+    expect(controller.hasUsableBundle, isFalse);
+    expect(controller.status, BundleStatus.error);
+    expect(controller.errorMessage, isNotNull);
 
     // Zip-Slip path traversal rejection.
     final evilEntry = ArchiveFile('../evil.txt', 4, utf8.encode('pwn!'));
-    final evilZip = _buildTestZip(
-      syllables: sampleEntries,
-      extraFiles: [evilEntry],
+    final evilZip = Uint8List.fromList(
+      _buildTestZip(
+        syllables: sampleEntries,
+        extraFiles: [evilEntry],
+      ),
     );
     final evilRepo = AudioBundleRepository(
       syllableRepository: syllableRepo,
       databaseHelper: dbHelper,
-      httpClient: MockClient((_) async => http.Response.bytes(evilZip, 200)),
+      assetZipLoader: () async => evilZip,
       supportDirProvider: () async => supportDir,
-      tempDirProvider: () async => tempDir,
       excludeFromBackup: (_) async {},
       freeSpaceProvider: (_) async => 200 * 1024 * 1024,
-      bundleUrl: 'https://example.r2.dev/evil.zip',
-      expectedByteSize: evilZip.length,
-      expectedSha256: sha256.convert(evilZip).toString(),
       expectedFileCount: 2,
     );
 
@@ -242,16 +235,21 @@ void main() {
     );
   });
 
-  test('installs real workspace kt_audio_opus_v1.zip end-to-end', () async {
-    final realZip = File('../jyutnet-audio-bundle/dist/kt_audio_opus_v1.zip');
-    if (!realZip.existsSync()) return;
+  test('installs bundled assets/audio/kt_audio_opus_v1.zip end-to-end and includes CC BY 4.0 license asset', () async {
+    final licenseFile = File('assets/audio/LICENSE.txt');
+    expect(licenseFile.existsSync(), isTrue);
+    final licenseText = await licenseFile.readAsString();
+    expect(licenseText, contains('CC BY 4.0'));
+    expect(licenseText, contains('jyut.net'));
+
+    final realZip = File('assets/audio/kt_audio_opus_v1.zip');
+    expect(realZip.existsSync(), isTrue);
     final bytes = await realZip.readAsBytes();
     final repo = AudioBundleRepository(
       syllableRepository: syllableRepo,
       databaseHelper: dbHelper,
-      httpClient: MockClient((_) async => http.Response.bytes(bytes, 200)),
+      assetZipLoader: () async => bytes,
       supportDirProvider: () async => supportDir,
-      tempDirProvider: () async => tempDir,
       excludeFromBackup: (_) async {},
       freeSpaceProvider: (_) async => 200 * 1024 * 1024,
     );

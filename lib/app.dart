@@ -17,7 +17,6 @@ import 'state/lesson_session_controller.dart';
 import 'state/quiz_controller.dart';
 import 'ui/about_credits_screen.dart';
 import 'ui/app_settings_screen.dart';
-import 'ui/bundle_setup_screen.dart';
 import 'ui/learning_path_home_screen.dart';
 import 'ui/lesson_screen.dart';
 import 'ui/quiz_screen.dart';
@@ -265,22 +264,16 @@ class _CantonesePronunciationAppState extends State<CantonesePronunciationApp> {
                     AppSettingsScreen(
                       statsRepository: _statsRepo,
                       themeNotifier: _themeNotifier,
-                      bundleController: _bundleController,
                       progressRepository: _progressRepo,
                       onProgressReset: () =>
                           unawaited(_pathController.refresh()),
                     ),
                   ),
-                  onOpenAbout: () => _pushRoute(
-                    AboutCreditsScreen(bundleController: _bundleController),
-                  ),
+                  onOpenAbout: () => _pushRoute(AboutCreditsScreen()),
                 );
               }
-              return BundleSetupScreen(
+              return _BundlePreparingScreen(
                 bundleController: _bundleController,
-                onOpenCredits: () => _pushRoute(
-                  AboutCreditsScreen(bundleController: _bundleController),
-                ),
               );
             },
           ),
@@ -360,6 +353,62 @@ class _LessonRouteHostState extends State<_LessonRouteHost> {
       onReviewMore: _controller.isDailyReview
           ? () => _replaceWith(null)
           : null,
+    );
+  }
+}
+
+class _BundlePreparingScreen extends StatelessWidget {
+  const _BundlePreparingScreen({required this.bundleController});
+
+  final BundleController bundleController;
+
+  @override
+  Widget build(BuildContext context) {
+    final isError = bundleController.status == BundleStatus.error;
+    return Scaffold(
+      body: SafeArea(
+        child: Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 400),
+            child: Padding(
+              padding: const EdgeInsets.all(24),
+              child: isError
+                  ? Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(
+                          'Unable to Prepare Audio',
+                          style: Theme.of(context).textTheme.titleLarge,
+                          textAlign: TextAlign.center,
+                        ),
+                        const SizedBox(height: 12),
+                        if (bundleController.errorMessage != null)
+                          Text(
+                            bundleController.errorMessage!,
+                            style: TextStyle(
+                              color: Theme.of(context).colorScheme.error,
+                            ),
+                            textAlign: TextAlign.center,
+                          ),
+                        const SizedBox(height: 16),
+                        FilledButton(
+                          onPressed: bundleController.installOrRepair,
+                          child: const Text('Retry'),
+                        ),
+                      ],
+                    )
+                  : const Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        CircularProgressIndicator(),
+                        SizedBox(height: 16),
+                        Text('Preparing audio...'),
+                      ],
+                    ),
+            ),
+          ),
+        ),
+      ),
     );
   }
 }

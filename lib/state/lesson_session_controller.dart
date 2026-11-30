@@ -191,34 +191,6 @@ class LessonSessionController extends ChangeNotifier {
     }
   }
 
-  Future<void> playAllHearAndCompare() async {
-    final s = _session;
-    if (s == null || s.hearAndCompareCards.isEmpty) return;
-    _audioError = null;
-    try {
-      final paths = <String>[
-        for (final card in s.hearAndCompareCards)
-          await _bundleRepo.resolveAudioFilePath(card.entry.path),
-      ];
-      await audioService.playSequence(
-        paths,
-        gap: const Duration(milliseconds: 550),
-        onClipStart: (idx) {
-          if (_disposed) return;
-          _activeIntroCardIndex = idx;
-          notifyListeners();
-        },
-      );
-    } catch (_) {
-      _setAudioError('Could not play sequence. Tap again to retry.');
-    } finally {
-      if (!_disposed) {
-        _activeIntroCardIndex = null;
-        notifyListeners();
-      }
-    }
-  }
-
   Future<void> playCurrentPrompt() async {
     final trial = currentTrial;
     if (trial == null) return;

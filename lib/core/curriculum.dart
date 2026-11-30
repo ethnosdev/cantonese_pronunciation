@@ -95,6 +95,8 @@ class Curriculum {
       title: 'High (1) & Low (4)',
       introSummary:
           'Cantonese words change meaning with voice pitch. Hear the difference between steady High Level (Tone 1) and Low Falling (Tone 4).',
+      hearAndCompareIntro:
+          'Cantonese words change meaning with voice pitch. Tap the buttons below to hear the difference between steady High Level (Tone 1) and Low Falling (Tone 4).',
       phoneticsNote:
           'Linguists describe Cantonese tone heights with Chao pitch numbers on a 1 (lowest) to 5 (highest) scale, writing start and end pitch as two digits. Tone 1 stays steady near the top of your range (55), while Tone 4 starts low and drops to the bottom (21), often with light vocal fry (creaky voice).',
       poolTier: DatasetTier.pri0And1,

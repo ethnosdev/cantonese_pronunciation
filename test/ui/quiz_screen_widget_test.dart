@@ -11,8 +11,6 @@ import 'package:cantonese_pronunciation/state/quiz_controller.dart';
 import 'package:cantonese_pronunciation/ui/quiz_screen.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:http/http.dart' as http;
-import 'package:http/testing.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
@@ -124,9 +122,7 @@ void main() {
     bundleRepo = AudioBundleRepository(
       syllableRepository: syllableRepo,
       databaseHelper: dbHelper,
-      httpClient: MockClient((_) async => http.Response('', 500)),
       supportDirProvider: () async => tempDir,
-      tempDirProvider: () async => tempDir,
     );
     audio = FakeAudioPlaybackService();
     controller = QuizController(

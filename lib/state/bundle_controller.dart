@@ -1,21 +1,22 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 
 import '../data/audio_bundle_repository.dart';
 
-/// Lifecycle states for the initial audio bundle gate.
+/// Lifecycle states for the bundled audio preparation gate.
 enum BundleStatus {
   checking,
   missing,
   corrupted,
-  downloading,
-  verifying,
+  loadingAsset,
   extracting,
   importing,
   ready,
   error,
 }
 
-/// Manages bundle verification, first-run download, and non-blocking repair.
+/// Manages bundled audio verification, first-run extraction, and auto-repair.
 class BundleController extends ChangeNotifier {
   BundleController(this._repository);
 
@@ -25,24 +26,17 @@ class BundleController extends ChangeNotifier {
   double? _progress;
   String? _errorMessage;
   bool _hasUsableBundle = false;
-  bool _isRepairing = false;
-  BundleInstallStage? _repairStage;
-  double? _repairProgress;
-  String? _repairError;
+  Future<void>? _activeInstall;
 
   BundleStatus get status => _status;
   double? get progress => _progress;
   String? get errorMessage => _errorMessage;
   bool get hasUsableBundle => _hasUsableBundle;
-  bool get isRepairing => _isRepairing;
-  BundleInstallStage? get repairStage => _repairStage;
-  double? get repairProgress => _repairProgress;
-  String? get repairError => _repairError;
 
   AudioBundleRepository get repository => _repository;
 
-  /// Checks local sentinel and SQLite state with zero network requests.
-  Future<void> checkInitialStatus() async {
+  /// Verifies extracted audio state and extracts from app assets if needed.
+  Future<void> checkInitialStatus({bool autoInstall = true}) async {
     _status = BundleStatus.checking;
     _errorMessage = null;
     notifyListeners();
@@ -50,26 +44,45 @@ class BundleController extends ChangeNotifier {
     try {
       await _repository.cleanupOrphanedArtifacts();
       final ready = await _repository.isBundleReady();
-      _hasUsableBundle = ready;
-      _status = ready ? BundleStatus.ready : BundleStatus.missing;
+      if (ready) {
+        _hasUsableBundle = true;
+        _status = BundleStatus.ready;
+        notifyListeners();
+        return;
+      }
+      _hasUsableBundle = false;
+      if (!autoInstall) {
+        _status = BundleStatus.missing;
+        notifyListeners();
+        return;
+      }
     } catch (e) {
       _hasUsableBundle = false;
       _status = BundleStatus.error;
       _errorMessage = e.toString();
-    }
-    notifyListeners();
-  }
-
-  /// Starts initial download/install or non-blocking Settings repair.
-  Future<void> installOrRepair() async {
-    if (_hasUsableBundle) {
-      await _runNonBlockingRepair();
+      notifyListeners();
       return;
     }
 
+    await installOrRepair();
+  }
+
+  /// Extracts and imports audio metadata from the bundled asset archive.
+  Future<void> installOrRepair() {
+    final inFlight = _activeInstall;
+    if (inFlight != null) return inFlight;
+
+    final future = _performInstallOrRepair().whenComplete(() {
+      _activeInstall = null;
+    });
+    _activeInstall = future;
+    return future;
+  }
+
+  Future<void> _performInstallOrRepair() async {
     _errorMessage = null;
-    _progress = 0.0;
-    _status = BundleStatus.downloading;
+    _progress = null;
+    _status = BundleStatus.loadingAsset;
     notifyListeners();
 
     try {
@@ -91,43 +104,20 @@ class BundleController extends ChangeNotifier {
     notifyListeners();
   }
 
-  Future<void> _runNonBlockingRepair() async {
-    _isRepairing = true;
-    _repairError = null;
-    _repairProgress = 0.0;
-    _repairStage = BundleInstallStage.downloading;
-    notifyListeners();
-
-    try {
-      await _repository.installOrRepair(
-        onProgress: (stage, progress) {
-          _repairStage = stage;
-          _repairProgress = progress;
-          notifyListeners();
-        },
-      );
-    } catch (e) {
-      _repairError = e.toString();
-    } finally {
-      _isRepairing = false;
-      notifyListeners();
-    }
-  }
-
-  /// Marks the bundle corrupted when a runtime audio file fails to open.
+  /// Marks the bundle corrupted when a runtime audio file fails to open and
+  /// triggers re-extraction from the bundled asset archive.
   void markCorrupted(String reason) {
     _hasUsableBundle = false;
     _status = BundleStatus.corrupted;
     _errorMessage = reason;
     notifyListeners();
+    unawaited(installOrRepair());
   }
 
   BundleStatus _mapStage(BundleInstallStage stage) {
     switch (stage) {
-      case BundleInstallStage.downloading:
-        return BundleStatus.downloading;
-      case BundleInstallStage.verifying:
-        return BundleStatus.verifying;
+      case BundleInstallStage.loadingAsset:
+        return BundleStatus.loadingAsset;
       case BundleInstallStage.extracting:
         return BundleStatus.extracting;
       case BundleInstallStage.importing:

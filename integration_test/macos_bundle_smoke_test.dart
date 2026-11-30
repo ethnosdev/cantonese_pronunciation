@@ -9,7 +9,7 @@ import 'package:integration_test/integration_test.dart';
 void main() {
   IntegrationTestWidgetsFlutterBinding.ensureInitialized();
 
-  testWidgets('downloads, verifies, extracts, imports, and plays real opus on macOS', (tester) async {
+  testWidgets('extracts, verifies, imports, and plays real bundled opus on macOS', (tester) async {
     final dbHelper = DatabaseHelper();
     final syllableRepo = SyllableRepository(dbHelper);
     final bundleRepo = AudioBundleRepository(

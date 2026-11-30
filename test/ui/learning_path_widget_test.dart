@@ -11,8 +11,6 @@ import 'package:cantonese_pronunciation/data/syllable_repository.dart';
 import 'package:cantonese_pronunciation/state/bundle_controller.dart';
 import 'package:cantonese_pronunciation/ui/widgets/app_logo.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:http/http.dart' as http;
-import 'package:http/testing.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
@@ -70,18 +68,16 @@ void main() {
       f.parent.createSync(recursive: true);
       f.writeAsBytesSync([1, 2, 3]);
     }
-    final sentinel = File('${tempDir.path}/audio_bundle/.bundle_sentinel.json');
-    sentinel.writeAsStringSync(
-      '{"version":1,"sha256":"test_sha","fileCount":${entries.length}}',
-    );
+    final db = await dbHelper.open();
+    await db.insert('app_settings', {
+      'key': AudioBundleRepository.bundleVersionSettingKey,
+      'value': AudioBundleRepository.defaultBundleVersion.toString(),
+    });
     File('${tempDir.path}/audio_bundle/syllables.json').writeAsStringSync('{}');
     bundleRepo = AudioBundleRepository(
       syllableRepository: syllableRepo,
       databaseHelper: dbHelper,
-      httpClient: MockClient((_) async => http.Response('', 500)),
       supportDirProvider: () async => tempDir,
-      tempDirProvider: () async => tempDir,
-      expectedSha256: 'test_sha',
       expectedFileCount: entries.length,
     );
     bundleController = BundleController(bundleRepo);

@@ -18,7 +18,7 @@ Your learning progress, review schedule, pronunciation practice statistics, app 
 
 ## Network Requests and External Links
 
-- **Audio bundle download:** On initial setup (or if you choose to repair/re-download the bundle), the app makes a standard HTTPS `GET` request to `https://cantonese.ethnos.dev/kt_audio_opus_v1.zip` to download the offline audio corpus. Standard server transport metadata (such as your IP address and request timestamp) may be processed temporarily by the hosting server to deliver the file. Once installed, pronunciation drills run offline.
+- **No audio downloads or network requests:** All 5,358 Cantonese syllable recordings and index metadata are bundled directly inside the app and extracted locally on first launch. The app does not make network requests on its own (external attribution links open in your browser only if you tap them).
 - **External links:** The About & Credits screen provides optional links to third-party sites (`jyut.net`, Creative Commons, and GitHub) that open in your device's web browser under their own privacy policies.
 
 ## Children's Privacy

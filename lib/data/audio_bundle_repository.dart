@@ -4,9 +4,7 @@ import 'dart:io';
 import 'dart:isolate';
 
 import 'package:archive/archive_io.dart';
-import 'package:crypto/crypto.dart';
 import 'package:flutter/services.dart';
-import 'package:http/http.dart' as http;
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 
@@ -14,10 +12,9 @@ import '../core/syllable_models.dart';
 import 'database_helper.dart';
 import 'syllable_repository.dart';
 
-/// Progress stages emitted during audio bundle installation or repair.
+/// Progress stages emitted during audio bundle extraction and import.
 enum BundleInstallStage {
-  downloading,
-  verifying,
+  loadingAsset,
   extracting,
   importing,
 }
@@ -25,77 +22,60 @@ enum BundleInstallStage {
 typedef ExcludeBackupFn = Future<void> Function(String path);
 typedef FreeSpaceCheckFn = Future<int?> Function(Directory directory);
 
-/// Manages download, SHA-256 verification, safe zip extraction, and SQLite import.
+/// Manages bundled asset loading, safe zip extraction, and SQLite import.
 class AudioBundleRepository {
   AudioBundleRepository({
     required this.syllableRepository,
     required this.databaseHelper,
-    http.Client? httpClient,
+    this.assetZipLoader,
+    this.assetBundle,
+    String? assetPath,
     Future<Directory> Function()? supportDirProvider,
-    Future<Directory> Function()? tempDirProvider,
     ExcludeBackupFn? excludeFromBackup,
     FreeSpaceCheckFn? freeSpaceProvider,
-    String? bundleUrl,
-    int? expectedByteSize,
-    String? expectedSha256,
+    int? expectedBundleVersion,
     int? expectedFileCount,
     int? maxZipEntries,
     int? maxUncompressedBytes,
-  }) : _httpClient = httpClient ?? http.Client(),
+  }) : assetPath = assetPath ?? defaultAssetPath,
        _supportDirProvider =
            supportDirProvider ?? getApplicationSupportDirectory,
-       _tempDirProvider = tempDirProvider ?? getTemporaryDirectory,
        _excludeFromBackup = excludeFromBackup ?? _defaultExcludeFromBackup,
        _freeSpaceProvider = freeSpaceProvider ?? _defaultFreeSpaceBytes,
-       bundleUrl = bundleUrl ?? defaultBundleUrl,
-       expectedByteSize = expectedByteSize ?? defaultBundleSize,
-       expectedSha256 = expectedSha256 ?? defaultBundleSha256,
+       expectedBundleVersion = expectedBundleVersion ?? defaultBundleVersion,
        expectedFileCount = expectedFileCount ?? defaultExpectedFileCount,
        maxZipEntries = maxZipEntries ?? defaultMaxZipEntries,
        maxUncompressedBytes =
            maxUncompressedBytes ?? defaultMaxUncompressedBytes;
 
-  static const String defaultBundleUrl = String.fromEnvironment(
-    'AUDIO_BUNDLE_URL',
-    defaultValue: 'https://cantonese.ethnos.dev/kt_audio_opus_v1.zip',
-  );
-  static const int defaultBundleSize = int.fromEnvironment(
-    'AUDIO_BUNDLE_SIZE',
-    defaultValue: 19740191,
-  );
-  static const String defaultBundleSha256 = String.fromEnvironment(
-    'AUDIO_BUNDLE_SHA256',
-    defaultValue:
-        '04833a88e4d78b053edacbf735baa27a73e98a9842b7d0d27f064b2b492c3087',
-  );
+  static const String defaultAssetPath = 'assets/audio/kt_audio_opus_v1.zip';
+  static const int defaultBundleVersion = 1;
+  static const String bundleVersionSettingKey = 'audio_bundle_version';
   static const int defaultExpectedFileCount = 5358;
   static const int defaultMaxZipEntries = 5400;
   static const int defaultMaxUncompressedBytes = 60 * 1024 * 1024;
-  static const int minRequiredFreeBytes = 80 * 1024 * 1024;
+  static const int minRequiredFreeBytes = 60 * 1024 * 1024;
 
   static const String audioRepoUrl =
       'https://github.com/jyutnet/jyutnet-cantonese-syllables';
   static const String jyutnetUrl = 'https://jyut.net/';
-  static const String ccBySaUrl =
-      'https://creativecommons.org/licenses/by-sa/4.0/';
+  static const String ccByUrl =
+      'https://creativecommons.org/licenses/by/4.0/';
 
   static const String _bundleDirName = 'audio_bundle';
   static const String _stagingDirName = 'audio_staging';
   static const String _oldDirName = 'audio_bundle_old';
-  static const String _sentinelFileName = '.bundle_sentinel.json';
-  static const String _tempZipName = 'kt_audio_download.zip.tmp';
 
   final SyllableRepository syllableRepository;
   final DatabaseHelper databaseHelper;
-  final http.Client _httpClient;
+  final Future<Uint8List> Function()? assetZipLoader;
+  final AssetBundle? assetBundle;
+  final String assetPath;
   final Future<Directory> Function() _supportDirProvider;
-  final Future<Directory> Function() _tempDirProvider;
   final ExcludeBackupFn _excludeFromBackup;
   final FreeSpaceCheckFn _freeSpaceProvider;
 
-  final String bundleUrl;
-  final int expectedByteSize;
-  final String expectedSha256;
+  final int expectedBundleVersion;
   final int expectedFileCount;
   final int maxZipEntries;
   final int maxUncompressedBytes;
@@ -141,10 +121,9 @@ class AudioBundleRepository {
     return Directory(p.join(supportDir.path, _bundleDirName));
   }
 
-  /// Cleans up leftover staging/old directories and partial zip files.
+  /// Cleans up leftover staging and old bundle directories.
   Future<void> cleanupOrphanedArtifacts() async {
     final supportDir = await _supportDirProvider();
-    final tempDir = await _tempDirProvider();
 
     for (final name in [_stagingDirName, _oldDirName]) {
       final dir = Directory(p.join(supportDir.path, name));
@@ -152,29 +131,28 @@ class AudioBundleRepository {
         await dir.delete(recursive: true);
       }
     }
-
-    final tempZip = File(p.join(tempDir.path, _tempZipName));
-    if (tempZip.existsSync()) {
-      await tempZip.delete();
-    }
   }
 
-  /// Verifies sentinel, syllables.json, and SQLite count with zero network calls.
+  /// Verifies extracted files, SQLite bundle version, and syllable count.
   Future<bool> isBundleReady() async {
     final bundleDir = await getAudioBundleDir();
-    final sentinelFile = File(p.join(bundleDir.path, _sentinelFileName));
     final syllablesFile = File(p.join(bundleDir.path, 'syllables.json'));
-    if (!bundleDir.existsSync() ||
-        !sentinelFile.existsSync() ||
-        !syllablesFile.existsSync()) {
+    if (!bundleDir.existsSync() || !syllablesFile.existsSync()) {
       return false;
     }
 
     try {
-      final decoded = jsonDecode(await sentinelFile.readAsString());
-      if (decoded is! Map<String, dynamic>) return false;
-      if (decoded['sha256'] != expectedSha256 ||
-          decoded['fileCount'] != expectedFileCount) {
+      final db = await databaseHelper.open();
+      final rows = await db.query(
+        'app_settings',
+        columns: ['value'],
+        where: 'key = ?',
+        whereArgs: [bundleVersionSettingKey],
+        limit: 1,
+      );
+      if (rows.isEmpty) return false;
+      final installedVersion = int.tryParse(rows.first['value'] as String? ?? '');
+      if (installedVersion != expectedBundleVersion) {
         return false;
       }
       final rowCount = await syllableRepository.countSyllables();
@@ -195,61 +173,37 @@ class AudioBundleRepository {
     return joined;
   }
 
-  /// Downloads, verifies, extracts, imports, and atomically swaps the audio pack.
+  /// Loads, extracts, imports, and atomically swaps the bundled audio pack.
   Future<void> installOrRepair({
     required void Function(BundleInstallStage stage, double? progress)
     onProgress,
   }) async {
     await cleanupOrphanedArtifacts();
     final supportDir = await _supportDirProvider();
-    final tempDir = await _tempDirProvider();
     if (!supportDir.existsSync()) {
       await supportDir.create(recursive: true);
-    }
-    if (!tempDir.existsSync()) {
-      await tempDir.create(recursive: true);
     }
 
     final freeBytes = await _freeSpaceProvider(supportDir);
     if (freeBytes != null && freeBytes < minRequiredFreeBytes) {
       throw FileSystemException(
-        'Insufficient free storage space (need at least 80 MB)',
+        'Insufficient free storage space (need at least 60 MB)',
         supportDir.path,
       );
     }
 
-    final tempZip = File(p.join(tempDir.path, _tempZipName));
     final stagingDir = Directory(p.join(supportDir.path, _stagingDirName));
     final bundleDir = Directory(p.join(supportDir.path, _bundleDirName));
     final oldDir = Directory(p.join(supportDir.path, _oldDirName));
 
     try {
-      onProgress(BundleInstallStage.downloading, 0.0);
-      final downloaded = await _downloadWithDigest(tempZip, (received, total) {
-        final denom = total > 0 ? total : expectedByteSize;
-        onProgress(
-          BundleInstallStage.downloading,
-          denom > 0 ? (received / denom).clamp(0.0, 1.0) : null,
-        );
-      });
-
-      onProgress(BundleInstallStage.verifying, null);
-      if (downloaded.byteCount != expectedByteSize) {
-        throw FormatException(
-          'Unexpected download size: got ${downloaded.byteCount}, '
-          'expected $expectedByteSize',
-        );
-      }
-      if (downloaded.sha256Hex != expectedSha256) {
-        throw FormatException(
-          'SHA-256 mismatch: got ${downloaded.sha256Hex}',
-        );
-      }
+      onProgress(BundleInstallStage.loadingAsset, null);
+      final zipBytes = await _loadAssetZipBytes();
 
       onProgress(BundleInstallStage.extracting, null);
       await stagingDir.create(recursive: true);
       await _runExtractInIsolate(
-        zipPath: tempZip.path,
+        zipBytes: zipBytes,
         destPath: stagingDir.path,
         maxEntries: maxZipEntries,
         maxUncompressedBytes: maxUncompressedBytes,
@@ -265,14 +219,14 @@ class AudioBundleRepository {
       }
       await stagingDir.rename(bundleDir.path);
 
-      final sentinelFile = File(p.join(bundleDir.path, _sentinelFileName));
-      await sentinelFile.writeAsString(
-        jsonEncode({
-          'version': 1,
-          'sha256': expectedSha256,
-          'fileCount': expectedFileCount,
-        }),
-        flush: true,
+      final db = await databaseHelper.open();
+      await db.rawInsert(
+        '''
+        INSERT INTO app_settings (key, value)
+        VALUES (?, ?)
+        ON CONFLICT (key) DO UPDATE SET value = excluded.value
+        ''',
+        [bundleVersionSettingKey, expectedBundleVersion.toString()],
       );
 
       await _excludeFromBackup(bundleDir.path);
@@ -291,11 +245,6 @@ class AudioBundleRepository {
       }
       rethrow;
     } finally {
-      if (tempZip.existsSync()) {
-        try {
-          await tempZip.delete();
-        } catch (_) {}
-      }
       if (stagingDir.existsSync()) {
         try {
           await stagingDir.delete(recursive: true);
@@ -304,44 +253,14 @@ class AudioBundleRepository {
     }
   }
 
-  Future<({int byteCount, String sha256Hex})> _downloadWithDigest(
-    File destFile,
-    void Function(int received, int total) onBytes,
-  ) async {
-    final uri = Uri.parse(bundleUrl);
-    if (uri.scheme != 'https' && uri.scheme != 'http') {
-      throw ArgumentError('Unsupported bundle URL scheme: ${uri.scheme}');
+  Future<Uint8List> _loadAssetZipBytes() async {
+    final customLoader = assetZipLoader;
+    if (customLoader != null) {
+      return customLoader();
     }
-
-    final request = http.Request('GET', uri);
-    final response = await _httpClient.send(request);
-    if (response.statusCode != 200) {
-      throw HttpException(
-        'Audio bundle download failed (HTTP ${response.statusCode})',
-        uri: uri,
-      );
-    }
-
-    final total = response.contentLength ?? expectedByteSize;
-    final sink = destFile.openWrite();
-    final digestOutput = _DigestAccumulator();
-    final shaSink = sha256.startChunkedConversion(digestOutput);
-    var received = 0;
-
-    try {
-      await for (final chunk in response.stream) {
-        sink.add(chunk);
-        shaSink.add(chunk);
-        received += chunk.length;
-        onBytes(received, total);
-      }
-      await sink.flush();
-    } finally {
-      await sink.close();
-      shaSink.close();
-    }
-
-    return (byteCount: received, sha256Hex: digestOutput.value.toString());
+    final bundle = assetBundle ?? rootBundle;
+    final data = await bundle.load(assetPath);
+    return data.buffer.asUint8List(data.offsetInBytes, data.lengthInBytes);
   }
 
   Future<List<SyllableEntry>> _parseAndValidateCatalog(
@@ -428,27 +347,15 @@ class AudioBundleRepository {
   }
 }
 
-class _DigestAccumulator implements Sink<Digest> {
-  late Digest value;
-
-  @override
-  void add(Digest data) {
-    value = data;
-  }
-
-  @override
-  void close() {}
-}
-
 Future<void> _runExtractInIsolate({
-  required String zipPath,
+  required Uint8List zipBytes,
   required String destPath,
   required int maxEntries,
   required int maxUncompressedBytes,
 }) {
   return Isolate.run(
     () => _extractZipSafely(
-      zipPath: zipPath,
+      zipBytes: zipBytes,
       destPath: destPath,
       maxEntries: maxEntries,
       maxUncompressedBytes: maxUncompressedBytes,
@@ -457,60 +364,54 @@ Future<void> _runExtractInIsolate({
 }
 
 void _extractZipSafely({
-  required String zipPath,
+  required Uint8List zipBytes,
   required String destPath,
   required int maxEntries,
   required int maxUncompressedBytes,
 }) {
   final destDir = Directory(destPath);
   final canonicalDest = destDir.resolveSymbolicLinksSync();
-  final inputStream = InputFileStream(zipPath);
-  try {
-    final archive = ZipDecoder().decodeStream(inputStream);
-    if (archive.length > maxEntries) {
-      throw FormatException(
-        'Zip entry count ${archive.length} exceeds cap $maxEntries',
-      );
+  final archive = ZipDecoder().decodeBytes(zipBytes);
+  if (archive.length > maxEntries) {
+    throw FormatException(
+      'Zip entry count ${archive.length} exceeds cap $maxEntries',
+    );
+  }
+
+  var totalUncompressed = 0;
+  for (final file in archive) {
+    if (file.isSymbolicLink) {
+      throw FormatException('Zip contains forbidden symlink: ${file.name}');
+    }
+    final entryName = file.name.replaceAll('\\', '/');
+    if (entryName.isEmpty ||
+        entryName.startsWith('/') ||
+        entryName.split('/').contains('..')) {
+      throw FormatException('Unsafe zip entry path: ${file.name}');
     }
 
-    var totalUncompressed = 0;
-    for (final file in archive) {
-      if (file.isSymbolicLink) {
-        throw FormatException('Zip contains forbidden symlink: ${file.name}');
-      }
-      final entryName = file.name.replaceAll('\\', '/');
-      if (entryName.isEmpty ||
-          entryName.startsWith('/') ||
-          entryName.split('/').contains('..')) {
-        throw FormatException('Unsafe zip entry path: ${file.name}');
-      }
-
-      final targetPath = p.normalize(p.join(canonicalDest, entryName));
-      if (!p.isWithin(canonicalDest, targetPath) &&
-          targetPath != canonicalDest) {
-        throw FormatException('Zip-Slip path escape: ${file.name}');
-      }
-
-      if (file.isFile) {
-        totalUncompressed += file.size;
-        if (totalUncompressed > maxUncompressedBytes) {
-          throw FormatException(
-            'Uncompressed zip exceeds $maxUncompressedBytes bytes',
-          );
-        }
-        final outFile = File(targetPath);
-        outFile.parent.createSync(recursive: true);
-        final out = OutputFileStream(outFile.path);
-        try {
-          file.writeContent(out);
-        } finally {
-          out.close();
-        }
-      } else {
-        Directory(targetPath).createSync(recursive: true);
-      }
+    final targetPath = p.normalize(p.join(canonicalDest, entryName));
+    if (!p.isWithin(canonicalDest, targetPath) && targetPath != canonicalDest) {
+      throw FormatException('Zip-Slip path escape: ${file.name}');
     }
-  } finally {
-    inputStream.close();
+
+    if (file.isFile) {
+      totalUncompressed += file.size;
+      if (totalUncompressed > maxUncompressedBytes) {
+        throw FormatException(
+          'Uncompressed zip exceeds $maxUncompressedBytes bytes',
+        );
+      }
+      final outFile = File(targetPath);
+      outFile.parent.createSync(recursive: true);
+      final out = OutputFileStream(outFile.path);
+      try {
+        file.writeContent(out);
+      } finally {
+        out.close();
+      }
+    } else {
+      Directory(targetPath).createSync(recursive: true);
+    }
   }
 }

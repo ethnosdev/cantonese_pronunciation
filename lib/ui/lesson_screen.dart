@@ -130,186 +130,102 @@ class _LessonScreenState extends State<LessonScreen> {
         bindings: shortcuts,
         child: Focus(
           autofocus: true,
-          child: Scaffold(
-            body: SafeArea(
-              child: Center(
-                child: ConstrainedBox(
-                  constraints: const BoxConstraints(maxWidth: 540),
-                  child: ListenableBuilder(
-                    listenable: ctrl,
-                    builder: (context, _) {
-                      if (ctrl.isLoading) {
-                        return const Center(child: CircularProgressIndicator());
-                      }
-                      return Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                          _LessonTopBar(
-                            controller: ctrl,
-                            onClose: _handleCloseRequested,
-                          ),
-                          Expanded(
-                            child: ctrl.phase == SessionPhase.hearAndCompare
-                                ? _HearAndCompareView(controller: ctrl)
-                                : (ctrl.phase == SessionPhase.trial &&
-                                          ctrl.currentTrial?.format ==
-                                              ExerciseFormat.slotAssembly
-                                      ? Padding(
-                                          padding: const EdgeInsets.fromLTRB(
-                                            12,
-                                            6,
-                                            12,
-                                            12,
-                                          ),
-                                          child: _SlotAssemblyTrial(
-                                            controller: ctrl,
-                                            trial: ctrl.currentTrial!,
-                                          ),
-                                        )
-                                      : SingleChildScrollView(
-                                          padding: const EdgeInsets.fromLTRB(
-                                            12,
-                                            6,
-                                            12,
-                                            16,
-                                          ),
-                                          child: _buildPhaseBody(context, ctrl),
-                                        )),
-                          ),
-                        ],
-                      );
-                    },
+          child: ListenableBuilder(
+            listenable: ctrl,
+            builder: (context, _) {
+              final spec = ctrl.lessonSpec;
+              final titleText = ctrl.isDailyReview
+                  ? DailyReviewSpec.title
+                  : (spec?.isCumulativeReview == true
+                        ? spec!.title
+                        : 'Lesson ${spec?.numberLabel ?? ''}');
+              final showNotesButton =
+                  !ctrl.isLoading &&
+                  spec != null &&
+                  spec.introSummary.isNotEmpty &&
+                  (ctrl.phase == SessionPhase.warmup ||
+                      ctrl.phase == SessionPhase.trial ||
+                      ctrl.phase == SessionPhase.feedback);
+
+              return Scaffold(
+                appBar: AppBar(
+                  automaticallyImplyLeading: false,
+                  leading: IconButton(
+                    tooltip: 'Close',
+                    onPressed: _handleCloseRequested,
+                    icon: const Icon(Icons.close),
                   ),
-                ),
-              ),
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-
-  Widget _buildPhaseBody(
-    BuildContext context,
-    LessonSessionController ctrl,
-  ) {
-    switch (ctrl.phase) {
-      case SessionPhase.hearAndCompare:
-        return _HearAndCompareView(controller: ctrl);
-      case SessionPhase.warmup:
-      case SessionPhase.trial:
-        return _ActiveTrialView(controller: ctrl);
-      case SessionPhase.feedback:
-        return _FeedbackView(controller: ctrl);
-      case SessionPhase.summary:
-        return _SummaryView(
-          controller: ctrl,
-          onRetryLesson: widget.onRetryLesson,
-          onOpenNextLesson: widget.onOpenNextLesson,
-          onReviewMore: widget.onReviewMore,
-          onBackToPath: () => Navigator.of(context).pop(),
-        );
-    }
-  }
-}
-
-class _LessonTopBar extends StatelessWidget {
-  const _LessonTopBar({required this.controller, required this.onClose});
-
-  final LessonSessionController controller;
-  final VoidCallback onClose;
-
-  @override
-  Widget build(BuildContext context) {
-    final session = controller.session;
-    final spec = controller.lessonSpec;
-    String stepText = '';
-    if (session != null) {
-      switch (controller.phase) {
-        case SessionPhase.hearAndCompare:
-          stepText = 'Listen';
-        case SessionPhase.warmup:
-          stepText = 'Warmup ${session.warmupIndex + 1}/${session.warmupTotal}';
-        case SessionPhase.trial:
-        case SessionPhase.feedback:
-          final fb = controller.currentFeedback;
-          if (fb != null && fb.isWarmup) {
-            stepText =
-                'Warmup ${session.warmupIndex + 1}/${session.warmupTotal}';
-          } else {
-            stepText = '${session.gradedIndex + 1}/${session.gradedTotal}';
-          }
-        case SessionPhase.summary:
-          stepText = 'Done';
-      }
-    }
-
-    final showNotesButton =
-        spec != null &&
-        spec.introSummary.isNotEmpty &&
-        (controller.phase == SessionPhase.warmup ||
-            controller.phase == SessionPhase.trial ||
-            controller.phase == SessionPhase.feedback);
-
-    return Padding(
-      padding: EdgeInsets.fromLTRB(4, 4, showNotesButton ? 4 : 12, 4),
-      child: Row(
-        children: [
-          IconButton(
-            tooltip: 'Close',
-            onPressed: onClose,
-            icon: const Icon(Icons.close),
-          ),
-          Expanded(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                FittedBox(
-                  fit: BoxFit.scaleDown,
-                  alignment: Alignment.centerLeft,
-                  child: Text(
-                    controller.isDailyReview
-                        ? DailyReviewSpec.title
-                        : (spec?.isCumulativeReview == true
-                              ? spec!.title
-                              : 'Lesson ${spec?.numberLabel ?? ''}'),
+                  title: Text(
+                    titleText,
                     maxLines: 1,
-                    style: Theme.of(context).textTheme.labelMedium?.copyWith(
-                      fontWeight: FontWeight.w600,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                  actions: [
+                    if (showNotesButton)
+                      IconButton(
+                        tooltip: 'Lesson notes',
+                        onPressed: () =>
+                            _showLessonNotesSheet(context, ctrl, spec),
+                        icon: const Icon(Icons.info_outline),
+                      ),
+                  ],
+                ),
+                body: SafeArea(
+                  child: Center(
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(maxWidth: 540),
+                      child: ctrl.isLoading
+                          ? const Center(child: CircularProgressIndicator())
+                          : Column(
+                              crossAxisAlignment: CrossAxisAlignment.stretch,
+                              children: [
+                                if (ctrl.phase == SessionPhase.warmup ||
+                                    ctrl.phase == SessionPhase.trial ||
+                                    ctrl.phase == SessionPhase.feedback)
+                                  _LessonProgressStrip(controller: ctrl),
+                                Expanded(
+                                  child:
+                                      ctrl.phase == SessionPhase.hearAndCompare
+                                      ? _HearAndCompareView(controller: ctrl)
+                                      : (ctrl.phase == SessionPhase.trial &&
+                                                ctrl.currentTrial?.format ==
+                                                    ExerciseFormat.slotAssembly
+                                            ? Padding(
+                                                padding:
+                                                    const EdgeInsets.fromLTRB(
+                                                      12,
+                                                      6,
+                                                      12,
+                                                      12,
+                                                    ),
+                                                child: _SlotAssemblyTrial(
+                                                  controller: ctrl,
+                                                  trial: ctrl.currentTrial!,
+                                                ),
+                                              )
+                                            : SingleChildScrollView(
+                                                padding:
+                                                    const EdgeInsets.fromLTRB(
+                                                      12,
+                                                      6,
+                                                      12,
+                                                      16,
+                                                    ),
+                                                child: _buildPhaseBody(
+                                                  context,
+                                                  ctrl,
+                                                ),
+                                              )),
+                                ),
+                              ],
+                            ),
                     ),
                   ),
                 ),
-                const SizedBox(height: 4),
-                ClipRRect(
-                  borderRadius: BorderRadius.circular(4),
-                  child: LinearProgressIndicator(
-                    minHeight: 6,
-                    value: controller.progressFraction,
-                  ),
-                ),
-              ],
-            ),
+              );
+            },
           ),
-          const SizedBox(width: 10),
-          Flexible(
-            child: Text(
-              stepText,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: Theme.of(context).textTheme.labelMedium?.copyWith(
-                color: Theme.of(context).colorScheme.onSurfaceVariant,
-              ),
-            ),
-          ),
-          if (showNotesButton)
-            IconButton(
-              tooltip: 'Lesson notes',
-              onPressed: () =>
-                  _showLessonNotesSheet(context, controller, spec),
-              icon: const Icon(Icons.info_outline),
-            ),
-        ],
+        ),
       ),
     );
   }
@@ -362,7 +278,7 @@ class _LessonTopBar extends StatelessWidget {
               if (spec.phoneticsNote != null) ...[
                 const SizedBox(height: 12),
                 Text(
-                  'Phonetics & IPA',
+                  'Phonetics',
                   style: Theme.of(sheetCtx).textTheme.titleSmall?.copyWith(
                     fontWeight: FontWeight.bold,
                   ),
@@ -370,14 +286,82 @@ class _LessonTopBar extends StatelessWidget {
                 const SizedBox(height: 6),
                 Text(
                   spec.phoneticsNote!,
-                  style: Theme.of(sheetCtx).textTheme.bodyMedium?.copyWith(
-                    color: Theme.of(sheetCtx).colorScheme.onSurfaceVariant,
-                  ),
+                  style: Theme.of(sheetCtx).textTheme.bodyMedium,
                 ),
               ],
             ],
           ),
         ),
+      ),
+    );
+  }
+
+  Widget _buildPhaseBody(
+    BuildContext context,
+    LessonSessionController ctrl,
+  ) {
+    switch (ctrl.phase) {
+      case SessionPhase.hearAndCompare:
+        return _HearAndCompareView(controller: ctrl);
+      case SessionPhase.warmup:
+      case SessionPhase.trial:
+        return _ActiveTrialView(controller: ctrl);
+      case SessionPhase.feedback:
+        return _FeedbackView(controller: ctrl);
+      case SessionPhase.summary:
+        return _SummaryView(
+          controller: ctrl,
+          onRetryLesson: widget.onRetryLesson,
+          onOpenNextLesson: widget.onOpenNextLesson,
+          onReviewMore: widget.onReviewMore,
+          onBackToPath: () => Navigator.of(context).pop(),
+        );
+    }
+  }
+}
+
+class _LessonProgressStrip extends StatelessWidget {
+  const _LessonProgressStrip({required this.controller});
+
+  final LessonSessionController controller;
+
+  @override
+  Widget build(BuildContext context) {
+    final session = controller.session;
+    if (session == null) return const SizedBox.shrink();
+
+    final String stepText;
+    final fb = controller.currentFeedback;
+    if (controller.phase == SessionPhase.warmup ||
+        (fb != null && fb.isWarmup)) {
+      stepText = 'Warmup ${session.warmupIndex + 1}/${session.warmupTotal}';
+    } else {
+      stepText = '${session.gradedIndex + 1}/${session.gradedTotal}';
+    }
+
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(12, 6, 12, 2),
+      child: Row(
+        children: [
+          Expanded(
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(4),
+              child: LinearProgressIndicator(
+                minHeight: 6,
+                value: controller.progressFraction,
+              ),
+            ),
+          ),
+          const SizedBox(width: 10),
+          Text(
+            stepText,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: Theme.of(context).textTheme.labelMedium?.copyWith(
+              color: Theme.of(context).colorScheme.onSurfaceVariant,
+            ),
+          ),
+        ],
       ),
     );
   }
@@ -412,13 +396,22 @@ class _HearAndCompareView extends StatelessWidget {
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
                           Text(
-                            spec.introSummary,
+                            spec.hearAndCompareIntro ?? spec.introSummary,
                             style: Theme.of(context).textTheme.bodyMedium,
                           ),
                           if (spec.phoneticsNote != null) ...[
                             const SizedBox(height: 4),
                             ExpansionTile(
-                              title: const Text('Phonetics & IPA'),
+                              title: Text(
+                                'Phonetics',
+                                style: Theme.of(context)
+                                    .textTheme
+                                    .bodyMedium
+                                    ?.copyWith(
+                                      fontWeight: FontWeight.w600,
+                                      color: scheme.onSurfaceVariant,
+                                    ),
+                              ),
                               initiallyExpanded: false,
                               dense: true,
                               tilePadding: EdgeInsets.zero,
@@ -432,10 +425,7 @@ class _HearAndCompareView extends StatelessWidget {
                                     spec.phoneticsNote!,
                                     style: Theme.of(context)
                                         .textTheme
-                                        .bodySmall
-                                        ?.copyWith(
-                                          color: scheme.onSurfaceVariant,
-                                        ),
+                                        .bodyMedium,
                                   ),
                                 ),
                               ],
@@ -448,29 +438,23 @@ class _HearAndCompareView extends StatelessWidget {
                   ),
                   const SizedBox(height: 10),
                 ],
-                if (controller.audioError != null) ...[
+                if (controller.audioError != null && cards.isNotEmpty) ...[
                   _AudioErrorBanner(
                     message: controller.audioError!,
-                    onRetry: controller.playAllHearAndCompare,
+                    onRetry: () {
+                      final idx =
+                          (controller.activeIntroCardIndex ?? 0).clamp(
+                            0,
+                            cards.length - 1,
+                          );
+                      controller.playHearAndCompareCard(
+                        idx,
+                        cards[idx].entry,
+                      );
+                    },
                   ),
                   const SizedBox(height: 8),
                 ],
-                Row(
-                  children: [
-                    Expanded(
-                      child: Text(
-                        'Tap each sound to compare',
-                        style: Theme.of(context).textTheme.titleSmall,
-                      ),
-                    ),
-                    TextButton.icon(
-                      onPressed: controller.playAllHearAndCompare,
-                      icon: const Icon(Icons.playlist_play),
-                      label: const Text('Play All'),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 8),
                 for (var i = 0; i < cards.length; i++) ...[
                   if (i > 0) const SizedBox(height: 8),
                   _HearCompareTile(

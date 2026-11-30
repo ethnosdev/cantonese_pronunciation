@@ -1,0 +1,19 @@
+Creative Commons Attribution 4.0 International (CC BY 4.0)
+
+The Cantonese syllable audio archive (kt_audio_opus_v1.zip) and syllable index
+metadata (syllables.json) in this folder are licensed under the Creative Commons
+Attribution 4.0 International License (CC BY 4.0).
+
+To view a copy of this license, visit:
+https://creativecommons.org/licenses/by/4.0/
+
+Attribution:
+- Source: 「粵音資料集叢」 (jyut.net)
+- Website: https://jyut.net/
+- Source repository: https://github.com/jyutnet/jyutnet-cantonese-syllables
+- Speaker: kt (native Hong Kong Cantonese male speaker)
+- Contents: 5,358 unmodified 24 kbps mono Ogg Opus (.opus) recordings and syllables.json
+
+Disclaimer:
+Provided as-is without warranty as to accuracy or completeness, per upstream
+repository terms.

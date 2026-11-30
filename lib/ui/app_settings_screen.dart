@@ -2,7 +2,6 @@ import 'package:material_ui/material_ui.dart';
 
 import '../data/progress_repository.dart';
 import '../data/stats_repository.dart';
-import '../state/bundle_controller.dart';
 
 /// Application settings screen accessed from the Home navigation drawer.
 class AppSettingsScreen extends StatefulWidget {
@@ -10,14 +9,12 @@ class AppSettingsScreen extends StatefulWidget {
     super.key,
     required this.statsRepository,
     required this.themeNotifier,
-    required this.bundleController,
     required this.progressRepository,
     this.onProgressReset,
   });
 
   final StatsRepository statsRepository;
   final ValueNotifier<ThemeMode> themeNotifier;
-  final BundleController bundleController;
   final ProgressRepository progressRepository;
   final VoidCallback? onProgressReset;
 
@@ -141,47 +138,6 @@ class _AppSettingsScreenState extends State<AppSettingsScreen> {
                       ),
                       value: _autoPlay,
                       onChanged: _setAutoPlay,
-                    ),
-                    const Divider(height: 28),
-                    Text(
-                      'Offline Audio Pack',
-                      style: Theme.of(context).textTheme.titleMedium,
-                    ),
-                    const SizedBox(height: 8),
-                    ListenableBuilder(
-                      listenable: widget.bundleController,
-                      builder: (context, _) {
-                        final repairing = widget.bundleController.isRepairing;
-                        return Column(
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: [
-                            OutlinedButton.icon(
-                              onPressed: repairing
-                                  ? null
-                                  : widget.bundleController.installOrRepair,
-                              icon: const Icon(Icons.verified_outlined),
-                              label: const Text(
-                                'Verify / Re-download Audio (~19.2 MB)',
-                              ),
-                            ),
-                            if (repairing) ...[
-                              const SizedBox(height: 8),
-                              LinearProgressIndicator(
-                                value: widget.bundleController.repairProgress,
-                              ),
-                            ],
-                            if (widget.bundleController.repairError != null) ...[
-                              const SizedBox(height: 6),
-                              Text(
-                                widget.bundleController.repairError!,
-                                style: TextStyle(
-                                  color: Theme.of(context).colorScheme.error,
-                                ),
-                              ),
-                            ],
-                          ],
-                        );
-                      },
                     ),
                     const Divider(height: 28),
                     Text(

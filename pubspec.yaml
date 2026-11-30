@@ -16,8 +16,6 @@ dependencies:
   sqflite: ^2.4.6
   path_provider: ^2.1.6
   path: ^1.9.1
-  http: ^1.6.0
-  crypto: ^3.0.8
   archive: ^4.7.1
   url_launcher: ^6.3.3
 
@@ -32,3 +30,6 @@ dev_dependencies:
 
 flutter:
   uses-material-design: true
+  assets:
+    - assets/audio/kt_audio_opus_v1.zip
+    - assets/audio/LICENSE.txt

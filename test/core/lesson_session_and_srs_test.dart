@@ -14,8 +14,6 @@ import 'package:cantonese_pronunciation/data/stats_repository.dart';
 import 'package:cantonese_pronunciation/data/syllable_repository.dart';
 import 'package:cantonese_pronunciation/state/lesson_session_controller.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:http/http.dart' as http;
-import 'package:http/testing.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
 class _SilentAudioService implements AudioPlaybackService {
@@ -410,9 +408,7 @@ void main() {
     final bundleRepo = AudioBundleRepository(
       syllableRepository: syllableRepo,
       databaseHelper: dbHelper,
-      httpClient: MockClient((_) async => http.Response('', 500)),
       supportDirProvider: () async => tempDir,
-      tempDirProvider: () async => tempDir,
     );
     await statsRepo.saveAutoPlay(false);
 

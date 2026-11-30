@@ -6,14 +6,11 @@ import 'package:cantonese_pronunciation/data/database_helper.dart';
 import 'package:cantonese_pronunciation/data/progress_repository.dart';
 import 'package:cantonese_pronunciation/data/stats_repository.dart';
 import 'package:cantonese_pronunciation/data/syllable_repository.dart';
-import 'package:cantonese_pronunciation/state/bundle_controller.dart';
 import 'package:cantonese_pronunciation/ui/about_credits_screen.dart';
 import 'package:cantonese_pronunciation/ui/app_settings_screen.dart';
 import 'package:cantonese_pronunciation/ui/soundboard_screen.dart';
 import 'package:cantonese_pronunciation/ui/stats_screen.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:http/http.dart' as http;
-import 'package:http/testing.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
@@ -47,20 +44,11 @@ void main() {
   testWidgets(
     'AboutCreditsScreen renders attribution and opens external links',
     (tester) async {
-      final bundleRepo = AudioBundleRepository(
-        syllableRepository: syllableRepo,
-        databaseHelper: dbHelper,
-        httpClient: MockClient((_) async => http.Response('', 500)),
-        supportDirProvider: () async => tempDir,
-        tempDirProvider: () async => tempDir,
-      );
-      final controller = BundleController(bundleRepo);
       final launchedUrls = <String>[];
 
       await tester.pumpWidget(
         MaterialApp(
           home: AboutCreditsScreen(
-            bundleController: controller,
             launchUrlFn: (uri) async {
               launchedUrls.add(uri.toString());
               return true;
@@ -71,12 +59,13 @@ void main() {
 
       expect(find.textContaining('粵音資料集叢'), findsOneWidget);
       expect(find.textContaining('CC0 1.0'), findsOneWidget);
+      expect(find.text('Offline Bundle Status'), findsNothing);
 
-      await tester.tap(find.text('CC BY-SA 4.0'));
+      await tester.tap(find.text('CC BY 4.0'));
       await tester.pump();
       expect(
         launchedUrls,
-        contains('https://creativecommons.org/licenses/by-sa/4.0/'),
+        contains('https://creativecommons.org/licenses/by/4.0/'),
       );
 
       await tester.tap(find.text('jyut.net'));
@@ -88,14 +77,6 @@ void main() {
   testWidgets(
     'AppSettingsScreen persists ThemeMode, Auto-play, and resets progress',
     (tester) async {
-      final bundleRepo = AudioBundleRepository(
-        syllableRepository: syllableRepo,
-        databaseHelper: dbHelper,
-        httpClient: MockClient((_) async => http.Response('', 500)),
-        supportDirProvider: () async => tempDir,
-        tempDirProvider: () async => tempDir,
-      );
-      final bundleController = BundleController(bundleRepo);
       final progressRepo = ProgressRepository(dbHelper);
       await tester.runAsync(() => progressRepo.ensureLesson1Unlocked());
       final themeNotifier = ValueNotifier<ThemeMode>(ThemeMode.system);
@@ -106,7 +87,6 @@ void main() {
           home: AppSettingsScreen(
             statsRepository: statsRepo,
             themeNotifier: themeNotifier,
-            bundleController: bundleController,
             progressRepository: progressRepo,
             onProgressReset: () => resetCalled = true,
           ),
@@ -161,9 +141,7 @@ void main() {
       final bundleRepo = AudioBundleRepository(
         syllableRepository: syllableRepo,
         databaseHelper: dbHelper,
-        httpClient: MockClient((_) async => http.Response('', 500)),
         supportDirProvider: () async => tempDir,
-        tempDirProvider: () async => tempDir,
       );
       final audio = FakeAudioPlaybackService();
 

@@ -198,6 +198,23 @@ void main() {
         isFalse,
         reason: '${lesson.id} introSummary',
       );
+      if (lesson.hearAndCompareIntro != null) {
+        expect(
+          ipaRe.hasMatch(lesson.hearAndCompareIntro!),
+          isFalse,
+          reason: '${lesson.id} hearAndCompareIntro',
+        );
+        expect(
+          chaoRe.hasMatch(lesson.hearAndCompareIntro!),
+          isFalse,
+          reason: '${lesson.id} hearAndCompareIntro',
+        );
+        expect(
+          retiredRe.hasMatch(lesson.hearAndCompareIntro!),
+          isFalse,
+          reason: '${lesson.id} hearAndCompareIntro',
+        );
+      }
 
       if (lesson.format == ExerciseFormat.slotAssembly) {
         expect(

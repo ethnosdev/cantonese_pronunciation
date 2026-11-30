@@ -15,8 +15,6 @@ import 'package:cantonese_pronunciation/ui/lesson_screen.dart';
 import 'package:cantonese_pronunciation/ui/widgets/feedback_tone_wheel_panel.dart';
 import 'package:cantonese_pronunciation/ui/widgets/pitch_contour_painter.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:http/http.dart' as http;
-import 'package:http/testing.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
@@ -74,9 +72,7 @@ void main() {
     bundleRepo = AudioBundleRepository(
       syllableRepository: syllableRepo,
       databaseHelper: dbHelper,
-      httpClient: MockClient((_) async => http.Response('', 500)),
       supportDirProvider: () async => tempDir,
-      tempDirProvider: () async => tempDir,
     );
     audio = FakeAudioPlaybackService();
   });
@@ -129,7 +125,10 @@ void main() {
     final ctrl = await pumpLesson(tester, spec11, autoPlay: false);
     addTearDown(ctrl.dispose);
 
-    // Intro visible, Trial 1 has NOT auto-played.
+    // Intro visible with Tap-the-buttons prompt, Trial 1 has NOT auto-played.
+    expect(find.textContaining('Tap the buttons below to hear the difference'), findsOneWidget);
+    expect(find.text('Tap to compare'), findsNothing);
+    expect(find.text('Play All'), findsNothing);
     expect(find.text('Start Practice'), findsOneWidget);
     expect(find.text('1 · High Level'), findsOneWidget);
     expect(find.byType(PitchContourBox), findsNWidgets(2));
@@ -141,6 +140,18 @@ void main() {
     await tester.tap(find.text('Start Practice'));
     await tester.pumpAndSettle();
     expect(find.text('Same tone?'), findsOneWidget);
+
+    // Lesson notes sheet in 1.1 shows introSummary without intro-only button prompt.
+    await tester.tap(find.byTooltip('Lesson notes'));
+    await tester.pumpAndSettle();
+    expect(find.text(spec11.introSummary), findsOneWidget);
+    expect(
+      find.textContaining('Tap the buttons below to hear the difference'),
+      findsNothing,
+    );
+    await tester.tap(find.byTooltip('Close notes'));
+    await tester.pumpAndSettle();
+
     expect(ctrl.canSubmitSameDifferent, isFalse);
 
     await tester.ensureVisible(find.text('Play Pair'));
@@ -418,13 +429,21 @@ void main() {
     expect(opacityFor('Your Guess · '), 1.0);
   });
 
-  testWidgets('Phonetics & IPA starts collapsed, expands on tap with sticky Start Practice, and Lesson notes opens mid-lesson', (tester) async {
+  testWidgets('Phonetics starts collapsed, expands on tap with sticky Start Practice, and Lesson notes opens mid-lesson', (tester) async {
     final spec21 = Curriculum.lessonById('u2_l1_b_vs_p')!;
     final ctrl = await pumpLesson(tester, spec21, autoPlay: true);
     addTearDown(ctrl.dispose);
 
-    // HearAndCompareView: sticky CTA visible immediately at 360x640 (1.3x), Phonetics & IPA collapsed.
-    expect(find.text('Phonetics & IPA'), findsOneWidget);
+    // HearAndCompareView: standard AppBar without progress strip; sticky CTA visible immediately at 360x640 (1.3x).
+    expect(find.byType(AppBar), findsOneWidget);
+    expect(find.text('Lesson 2.1'), findsOneWidget);
+    expect(find.byTooltip('Close'), findsOneWidget);
+    expect(find.byType(LinearProgressIndicator), findsNothing);
+    expect(find.text('Tap to compare'), findsNothing);
+    expect(find.text('Tap each sound to compare'), findsNothing);
+    expect(find.text('Play All'), findsNothing);
+    expect(find.byIcon(Icons.playlist_play), findsNothing);
+    expect(find.text('Phonetics'), findsOneWidget);
     expect(find.textContaining('IPA [pʰ]'), findsNothing);
     expect(find.text('Start Practice'), findsOneWidget);
     expect(
@@ -434,27 +453,44 @@ void main() {
     expect(find.byTooltip('Lesson notes'), findsNothing);
     expect(tester.takeException(), isNull);
 
-    // Expanding Phonetics & IPA reveals tagged IPA while Start Practice stays pinned in footer.
-    await tester.tap(find.text('Phonetics & IPA'));
+    // Expanding Phonetics keeps the Phonetics label and reveals tagged IPA at introSummary font size.
+    await tester.tap(find.text('Phonetics'));
     await tester.pumpAndSettle();
+    expect(find.text('Phonetics'), findsOneWidget);
     expect(find.textContaining('IPA [pʰ]'), findsOneWidget);
+    final introStyle = tester.widget<Text>(find.text(spec21.introSummary)).style;
+    final noteStyle = tester.widget<Text>(find.text(spec21.phoneticsNote!)).style;
+    expect(noteStyle?.fontSize, introStyle?.fontSize);
     expect(
       tester.getBottomRight(find.text('Start Practice')).dy,
       lessThanOrEqualTo(640),
     );
     expect(tester.takeException(), isNull);
 
-    // Advance to Warmup -> info_outline ('Lesson notes') stops audio and opens modal sheet without resetting state.
+    // Advance to Warmup -> progress strip renders below AppBar, info_outline in AppBar actions stops audio and opens modal sheet.
     await tester.tap(find.text('Start Practice'));
     await tester.pumpAndSettle();
     expect(ctrl.phase, SessionPhase.warmup);
-    expect(find.byTooltip('Lesson notes'), findsOneWidget);
+    expect(find.byType(LinearProgressIndicator), findsOneWidget);
+    expect(find.text('Warmup 1/2'), findsOneWidget);
+    expect(
+      tester.getTopLeft(find.byType(LinearProgressIndicator)).dy,
+      greaterThanOrEqualTo(tester.getBottomLeft(find.byType(AppBar)).dy),
+    );
+    expect(
+      find.descendant(
+        of: find.byType(AppBar),
+        matching: find.byTooltip('Lesson notes'),
+      ),
+      findsOneWidget,
+    );
 
     final stopsBeforeSheet = audio.stopCalls;
     await tester.tap(find.byTooltip('Lesson notes'));
     await tester.pumpAndSettle();
     expect(audio.stopCalls, greaterThan(stopsBeforeSheet));
     expect(find.text('Lesson 2.1 · b vs. p'), findsOneWidget);
+    expect(find.text('Phonetics'), findsOneWidget);
     expect(find.text(spec21.introSummary), findsOneWidget);
     expect(find.textContaining('IPA [pʰ]'), findsOneWidget);
     expect(tester.takeException(), isNull);

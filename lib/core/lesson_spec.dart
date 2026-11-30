@@ -132,6 +132,7 @@ class LessonSpec {
     required this.numberLabel,
     required this.title,
     required this.introSummary,
+    this.hearAndCompareIntro,
     this.phoneticsNote,
     this.trialPrompt,
     required this.poolTier,
@@ -159,6 +160,7 @@ class LessonSpec {
   final String numberLabel;
   final String title;
   final String introSummary;
+  final String? hearAndCompareIntro;
   final String? phoneticsNote;
   final String? trialPrompt;
   final DatasetTier poolTier;
