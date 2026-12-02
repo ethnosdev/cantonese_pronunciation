@@ -1,15 +1,19 @@
 import 'dart:io';
 
+import 'package:cantonese_pronunciation/app.dart';
 import 'package:cantonese_pronunciation/core/syllable_models.dart';
 import 'package:cantonese_pronunciation/data/audio_bundle_repository.dart';
 import 'package:cantonese_pronunciation/data/database_helper.dart';
 import 'package:cantonese_pronunciation/data/progress_repository.dart';
 import 'package:cantonese_pronunciation/data/stats_repository.dart';
 import 'package:cantonese_pronunciation/data/syllable_repository.dart';
+import 'package:cantonese_pronunciation/state/bundle_controller.dart';
 import 'package:cantonese_pronunciation/ui/about_credits_screen.dart';
 import 'package:cantonese_pronunciation/ui/app_settings_screen.dart';
 import 'package:cantonese_pronunciation/ui/soundboard_screen.dart';
 import 'package:cantonese_pronunciation/ui/stats_screen.dart';
+import 'package:cantonese_pronunciation/ui/widgets/app_logo.dart';
+import 'package:cantonese_pronunciation/ui/widgets/bundle_preparing_screen.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
@@ -245,4 +249,81 @@ void main() {
       expect(find.text('No confusions recorded yet.'), findsOneWidget);
     },
   );
+
+  testWidgets(
+    'BundlePreparingScreen renders animated logo, app name, equalizer wave, and Retry error view without overflow',
+    (tester) async {
+      final repo = _FakeBundleRepo(
+        syllableRepository: syllableRepo,
+        databaseHelper: dbHelper,
+        supportDirProvider: () async => tempDir,
+      );
+      final controller = BundleController(repo);
+      addTearDown(controller.dispose);
+
+      tester.view.physicalSize = const Size(360, 640);
+      tester.view.devicePixelRatio = 1.0;
+      tester.platformDispatcher.textScaleFactorTestValue = 2.0;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: buildAppTheme(Brightness.light),
+          darkTheme: buildAppTheme(Brightness.dark),
+          themeMode: ThemeMode.dark,
+          home: ListenableBuilder(
+            listenable: controller,
+            builder: (context, _) =>
+                BundlePreparingScreen(bundleController: controller),
+          ),
+        ),
+      );
+      await tester.pump(const Duration(milliseconds: 250));
+
+      expect(find.byType(AppLogo), findsOneWidget);
+      expect(find.text('Cantonese Pronunciation'), findsOneWidget);
+      expect(find.byType(CircularProgressIndicator), findsNothing);
+      expect(find.byType(LinearProgressIndicator), findsOneWidget);
+      expect(find.bySemanticsLabel('Preparing audio animation'), findsOneWidget);
+      expect(find.text('Checking audio library…'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+
+      repo.failNext = true;
+      await controller.installOrRepair();
+      await tester.pump(const Duration(milliseconds: 100));
+
+      expect(find.byType(AppLogo), findsOneWidget);
+      expect(find.text('Cantonese Pronunciation'), findsOneWidget);
+      expect(find.text('Unable to Prepare Audio'), findsOneWidget);
+      expect(find.textContaining('Simulated failure'), findsOneWidget);
+      expect(find.text('Retry'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    },
+  );
+}
+
+class _FakeBundleRepo extends AudioBundleRepository {
+  _FakeBundleRepo({
+    required super.syllableRepository,
+    required super.databaseHelper,
+    required super.supportDirProvider,
+  });
+
+  bool failNext = false;
+
+  @override
+  Future<void> installOrRepair({
+    required void Function(BundleInstallStage stage, double? progress)
+        onProgress,
+  }) async {
+    onProgress(BundleInstallStage.loadingAsset, null);
+    if (failNext) {
+      failNext = false;
+      throw StateError('Simulated failure');
+    }
+    onProgress(BundleInstallStage.extracting, null);
+    onProgress(BundleInstallStage.importing, null);
+  }
 }

@@ -22,6 +22,7 @@ import 'ui/lesson_screen.dart';
 import 'ui/quiz_screen.dart';
 import 'ui/soundboard_screen.dart';
 import 'ui/stats_screen.dart';
+import 'ui/widgets/bundle_preparing_screen.dart';
 
 /// Root Flutter widget composing dependencies, theme, and root bundle routing.
 class CantonesePronunciationApp extends StatefulWidget {
@@ -246,7 +247,7 @@ class _CantonesePronunciationAppState extends State<CantonesePronunciationApp> {
                   onOpenAbout: () => _pushRoute(AboutCreditsScreen()),
                 );
               }
-              return _BundlePreparingScreen(
+              return BundlePreparingScreen(
                 bundleController: _bundleController,
               );
             },
@@ -366,62 +367,6 @@ class _LessonRouteHostState extends State<_LessonRouteHost> {
       onReviewMore: _controller.isDailyReview
           ? () => _replaceWith(null)
           : null,
-    );
-  }
-}
-
-class _BundlePreparingScreen extends StatelessWidget {
-  const _BundlePreparingScreen({required this.bundleController});
-
-  final BundleController bundleController;
-
-  @override
-  Widget build(BuildContext context) {
-    final isError = bundleController.status == BundleStatus.error;
-    return Scaffold(
-      body: SafeArea(
-        child: Center(
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 400),
-            child: Padding(
-              padding: const EdgeInsets.all(24),
-              child: isError
-                  ? Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Text(
-                          'Unable to Prepare Audio',
-                          style: Theme.of(context).textTheme.titleLarge,
-                          textAlign: TextAlign.center,
-                        ),
-                        const SizedBox(height: 12),
-                        if (bundleController.errorMessage != null)
-                          Text(
-                            bundleController.errorMessage!,
-                            style: TextStyle(
-                              color: Theme.of(context).colorScheme.error,
-                            ),
-                            textAlign: TextAlign.center,
-                          ),
-                        const SizedBox(height: 16),
-                        FilledButton(
-                          onPressed: bundleController.installOrRepair,
-                          child: const Text('Retry'),
-                        ),
-                      ],
-                    )
-                  : const Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        CircularProgressIndicator(),
-                        SizedBox(height: 16),
-                        Text('Preparing audio...'),
-                      ],
-                    ),
-            ),
-          ),
-        ),
-      ),
     );
   }
 }
