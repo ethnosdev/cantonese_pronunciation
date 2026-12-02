@@ -228,9 +228,7 @@ class LessonSession {
           skillId: item.skillId,
           targetComponent: spec.targetComponent,
           choices: choices,
-          statsComponents: spec.targetComponent != null
-              ? [spec.targetComponent!]
-              : const [],
+          statsComponents: _statsComponentsForSpec(spec),
           showContoursOnButtons:
               !hideToneContours && spec.showContoursOnButtons,
           expectedChoiceValue: expectedVal,
@@ -299,27 +297,67 @@ class LessonSession {
 
     _recordGradedResult(trial, isCorrect: isCorrect);
 
-    if (trial.statsComponents.length == 1 && spec?.targetComponent != null) {
-      final comp = spec!.targetComponent!;
-      _pendingStats.add(
-        GradingResult(
-          target: trial.target,
-          guessedKey: choice.syllableEntry?.key ?? trial.target.key,
-          guessedEntry: choice.syllableEntry,
-          grades: {
-            comp: ComponentGrade(
-              component: comp,
-              expected: trial.expectedChoiceValue,
-              guessed: choice.value,
-              isCorrect: isCorrect,
-            ),
-          },
-          statsComponents: trial.statsComponents,
-          autoNormalizedSyllabicNasal: false,
-          toneFamily:
-              _toneFamiliesByBase[trial.target.base] ?? const <SyllableEntry>[],
-        ),
-      );
+    if (!trial.isRetry && trial.statsComponents.isNotEmpty) {
+      if (trial.statsComponents.length == 1 && spec?.targetComponent != null) {
+        final comp = spec!.targetComponent!;
+        _pendingStats.add(
+          GradingResult(
+            target: trial.target,
+            guessedKey: choice.syllableEntry?.key ?? trial.target.key,
+            guessedEntry: choice.syllableEntry,
+            grades: {
+              comp: ComponentGrade(
+                component: comp,
+                expected: trial.expectedChoiceValue,
+                guessed: choice.value,
+                isCorrect: isCorrect,
+              ),
+            },
+            statsComponents: trial.statsComponents,
+            autoNormalizedSyllabicNasal: false,
+            toneFamily:
+                _toneFamiliesByBase[trial.target.base] ??
+                const <SyllableEntry>[],
+          ),
+        );
+      } else if (spec != null &&
+          trial.statsComponents.contains(ComponentType.initial) &&
+          trial.statsComponents.contains(ComponentType.coda)) {
+        final guessedKey =
+            choice.syllableEntry?.key ??
+            Curriculum.candidateKeyForChoice(
+              spec,
+              trial.target,
+              choice.value,
+            ) ??
+            trial.target.key;
+        _pendingStats.add(
+          GradingResult(
+            target: trial.target,
+            guessedKey: guessedKey,
+            guessedEntry: choice.syllableEntry,
+            grades: {
+              ComponentType.initial: ComponentGrade(
+                component: ComponentType.initial,
+                expected: trial.target.initial,
+                guessed: guessedKey.initial,
+                isCorrect: trial.target.initial == guessedKey.initial,
+              ),
+              ComponentType.coda: ComponentGrade(
+                component: ComponentType.coda,
+                expected: trial.target.coda,
+                guessed: guessedKey.coda,
+                isCorrect: trial.target.coda == guessedKey.coda,
+              ),
+            },
+            statsComponents: trial.statsComponents,
+            autoNormalizedSyllabicNasal: false,
+            toneFamily:
+                _toneFamiliesByBase[trial.target.base] ??
+                const <SyllableEntry>[],
+          ),
+        );
+      }
     }
 
     final feedback = TrialFeedback(
@@ -357,7 +395,9 @@ class LessonSession {
     );
 
     _recordGradedResult(trial, isCorrect: isCorrect);
-    _pendingStats.add(result);
+    if (!trial.isRetry) {
+      _pendingStats.add(result);
+    }
 
     final feedback = TrialFeedback(
       isCorrect: isCorrect,
@@ -499,6 +539,16 @@ class LessonSession {
       unlockedNextLessonId: nextId,
       seededSkillCount: passed ? (lessonSpec?.seedSkills.length ?? 0) : 0,
     );
+  }
+
+  static List<ComponentType> _statsComponentsForSpec(LessonSpec spec) {
+    if (spec.targetComponent != null) {
+      return [spec.targetComponent!];
+    }
+    if (spec.id == 'u6_l4_syllabic_nasals') {
+      return const [ComponentType.initial, ComponentType.coda];
+    }
+    return const [];
   }
 
   static Map<String, List<SyllableEntry>> _groupToneFamilies(
@@ -728,9 +778,7 @@ class LessonSession {
             differentProperty: spec.differentProperty,
             targetComponent: spec.targetComponent,
             choices: choices,
-            statsComponents: spec.targetComponent != null
-                ? [spec.targetComponent!]
-                : const [],
+            statsComponents: _statsComponentsForSpec(spec),
             showContoursOnButtons: spec.showContoursOnButtons,
             expectedChoiceValue: expectedVal,
           ),
@@ -955,9 +1003,7 @@ class LessonSession {
           differentProperty: src.differentProperty,
           targetComponent: src.targetComponent,
           choices: choices,
-          statsComponents: src.targetComponent != null
-              ? [src.targetComponent!]
-              : const [],
+          statsComponents: _statsComponentsForSpec(src),
           showContoursOnButtons: false,
           expectedChoiceValue: expectedVal,
         ),

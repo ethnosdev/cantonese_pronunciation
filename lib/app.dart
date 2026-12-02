@@ -233,7 +233,24 @@ class _CantonesePronunciationAppState extends State<CantonesePronunciationApp> {
                     ),
                   ),
                   onOpenStats: () => _pushRoute(
-                    StatsScreen(statsRepository: _statsRepo),
+                    StatsScreen(
+                      statsRepository: _statsRepo,
+                      syllableRepository: _syllableRepo,
+                      bundleRepository: _bundleRepo,
+                      audioService: _audioService,
+                      progressRepository: _progressRepo,
+                      onStatsReset: () =>
+                          unawaited(_sandboxController?.refreshStats()),
+                      onPracticeFilter: (filter) async {
+                        final ctrl = _getOrCreateSandboxController();
+                        unawaited(ctrl.applyFocusFilter(filter));
+                        await _navigatorKey.currentState?.push(
+                          MaterialPageRoute<void>(
+                            builder: (_) => QuizScreen(controller: ctrl),
+                          ),
+                        );
+                      },
+                    ),
                   ),
                   onOpenSettings: () => _pushRoute(
                     AppSettingsScreen(
@@ -247,9 +264,7 @@ class _CantonesePronunciationAppState extends State<CantonesePronunciationApp> {
                   onOpenAbout: () => _pushRoute(AboutCreditsScreen()),
                 );
               }
-              return BundlePreparingScreen(
-                bundleController: _bundleController,
-              );
+              return BundlePreparingScreen(bundleController: _bundleController);
             },
           ),
         );
@@ -270,10 +285,10 @@ ThemeData buildAppTheme(Brightness brightness) {
   final scheme = base.colorScheme.copyWith(
     error: isDark ? const Color(0xFFF87171) : const Color(0xFFC62828),
     onError: isDark ? const Color(0xFF450A0A) : Colors.white,
-    errorContainer:
-        isDark ? const Color(0xFF4C1D24) : const Color(0xFFFEE2E2),
-    onErrorContainer:
-        isDark ? const Color(0xFFFECACA) : const Color(0xFF7F1D1D),
+    errorContainer: isDark ? const Color(0xFF4C1D24) : const Color(0xFFFEE2E2),
+    onErrorContainer: isDark
+        ? const Color(0xFFFECACA)
+        : const Color(0xFF7F1D1D),
   );
   final text = base.textTheme;
   return base.copyWith(
@@ -364,9 +379,7 @@ class _LessonRouteHostState extends State<_LessonRouteHost> {
       controller: _controller,
       onRetryLesson: () => _replaceWith(_controller.lessonSpec),
       onOpenNextLesson: (next) => _replaceWith(next),
-      onReviewMore: _controller.isDailyReview
-          ? () => _replaceWith(null)
-          : null,
+      onReviewMore: _controller.isDailyReview ? () => _replaceWith(null) : null,
     );
   }
 }

@@ -4,7 +4,7 @@ import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 import 'package:sqflite/sqflite.dart';
 
-/// Manages SQLite schema v1 under the backup-excluded application support dir.
+/// Manages SQLite schema under the backup-excluded application support dir.
 class DatabaseHelper {
   DatabaseHelper({
     DatabaseFactory? factory,
@@ -13,7 +13,7 @@ class DatabaseHelper {
        _supportDirProvider =
            supportDirProvider ?? getApplicationSupportDirectory;
 
-  static const int schemaVersion = 1;
+  static const int schemaVersion = 2;
   static const String dbFileName = 'cantonese_pronunciation.db';
 
   final DatabaseFactory _factory;
@@ -84,6 +84,16 @@ class DatabaseHelper {
     ''');
 
     await db.execute('''
+      CREATE TABLE recent_attempts (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        component TEXT NOT NULL,
+        expected TEXT NOT NULL,
+        guessed TEXT NOT NULL,
+        created_at INTEGER NOT NULL
+      )
+    ''');
+
+    await db.execute('''
       CREATE TABLE app_settings (
         key TEXT PRIMARY KEY,
         value TEXT NOT NULL
@@ -119,6 +129,16 @@ class DatabaseHelper {
   }
 
   Future<void> _onUpgrade(Database db, int oldVersion, int newVersion) async {
-    // Reserved for schema v2+ migrations.
+    if (oldVersion < 2) {
+      await db.execute('''
+        CREATE TABLE IF NOT EXISTS recent_attempts (
+          id INTEGER PRIMARY KEY AUTOINCREMENT,
+          component TEXT NOT NULL,
+          expected TEXT NOT NULL,
+          guessed TEXT NOT NULL,
+          created_at INTEGER NOT NULL
+        )
+      ''');
+    }
   }
 }

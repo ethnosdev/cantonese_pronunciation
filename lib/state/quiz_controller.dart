@@ -48,6 +48,7 @@ class QuizController extends ChangeNotifier {
   int? _activeFeedbackClipIndex;
   int _playbackToken = 0;
   bool _disposed = false;
+  Future<void>? _initFuture;
 
   AppSettings get settings => _settings;
   List<SyllableEntry> get activePool => _activePool;
@@ -105,7 +106,13 @@ class QuizController extends ChangeNotifier {
     );
   }
 
-  Future<void> initialize() async {
+  Future<void> initialize() {
+    final future = _performInitialize();
+    _initFuture = future;
+    return future;
+  }
+
+  Future<void> _performInitialize() async {
     _isLoading = true;
     _audioError = null;
     notifyListeners();
@@ -113,9 +120,26 @@ class QuizController extends ChangeNotifier {
     _settings = await _statsRepo.loadSettings();
     _allCatalog = await _syllableRepo.loadAll();
     _catalogByKey = {for (final e in _allCatalog) e.key: e};
-    _cachedStats = await _statsRepo.loadAllStats();
+    _cachedStats = await _statsRepo.loadRecentOrAllStats();
     if (_disposed) return;
     await _reloadPoolAndStartTurn(playAudio: true);
+  }
+
+  /// Reloads cached confusion statistics (e.g. after resetting stats).
+  Future<void> refreshStats() async {
+    final stats = await _statsRepo.loadRecentOrAllStats();
+    if (_disposed) return;
+    _cachedStats = stats;
+  }
+
+  /// Safely switches [FocusFilter] even if initial loading is still in flight.
+  Future<void> applyFocusFilter(FocusFilter filter) async {
+    final init = _initFuture;
+    if (init != null) {
+      await init;
+    }
+    if (_disposed || _settings.focusFilter == filter) return;
+    await updateSettings(_settings.copyWith(focusFilter: filter));
   }
 
   Future<void> updateSettings(AppSettings updated) async {
@@ -228,7 +252,7 @@ class QuizController extends ChangeNotifier {
 
     await _statsRepo.recordAttempt(result);
     if (_disposed) return;
-    _cachedStats = await _statsRepo.loadAllStats();
+    _cachedStats = await _statsRepo.loadRecentOrAllStats();
   }
 
   Future<void> nextTurn() async {
