@@ -266,11 +266,9 @@ class _ComparisonActionButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    return AnimatedOpacity(
-      duration: const Duration(milliseconds: 120),
+    return Opacity(
       opacity: isDimmed ? 0.52 : 1.0,
-      child: AnimatedContainer(
-        duration: const Duration(milliseconds: 120),
+      child: Container(
         decoration: BoxDecoration(
           borderRadius: BorderRadius.circular(20),
           boxShadow: isPlaying
@@ -286,6 +284,7 @@ class _ComparisonActionButton extends StatelessWidget {
         child: OutlinedButton(
           onPressed: onPressed,
           style: OutlinedButton.styleFrom(
+            overlayColor: accentColor,
             padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
             backgroundColor: isPlaying ? fillColor : null,
             side: BorderSide(

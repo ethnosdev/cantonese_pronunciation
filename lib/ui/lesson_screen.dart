@@ -382,38 +382,14 @@ class _LessonProgressStrip extends StatelessWidget {
     final session = controller.session;
     if (session == null) return const SizedBox.shrink();
 
-    final String stepText;
-    final fb = controller.currentFeedback;
-    if (controller.phase == SessionPhase.warmup ||
-        (fb != null && fb.isWarmup)) {
-      stepText = 'Warmup ${session.warmupIndex + 1}/${session.warmupTotal}';
-    } else {
-      stepText = '${session.gradedIndex + 1}/${session.gradedTotal}';
-    }
-
     return Padding(
       padding: const EdgeInsets.fromLTRB(12, 6, 12, 2),
-      child: Row(
-        children: [
-          Expanded(
-            child: ClipRRect(
-              borderRadius: BorderRadius.circular(4),
-              child: LinearProgressIndicator(
-                minHeight: 6,
-                value: controller.progressFraction,
-              ),
-            ),
-          ),
-          const SizedBox(width: 10),
-          Text(
-            stepText,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: Theme.of(context).textTheme.labelMedium?.copyWith(
-              color: Theme.of(context).colorScheme.onSurfaceVariant,
-            ),
-          ),
-        ],
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(4),
+        child: LinearProgressIndicator(
+          minHeight: 6,
+          value: controller.progressFraction,
+        ),
       ),
     );
   }
@@ -561,6 +537,8 @@ class _HearCompareTile extends StatelessWidget {
       child: InkWell(
         onTap: onTap,
         borderRadius: BorderRadius.circular(12),
+        splashColor: scheme.primary.withValues(alpha: 0.14),
+        highlightColor: scheme.primary.withValues(alpha: 0.08),
         child: Container(
           padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
           decoration: BoxDecoration(

@@ -90,9 +90,9 @@ class SoLoudAudioService implements AudioPlaybackService {
 
     for (var i = 0; i < paths.length; i++) {
       if (token != _requestToken) return;
-      onClipStart?.call(i);
       final handle = await _playFileWithToken(paths[i], token);
       if (handle == null || token != _requestToken) return;
+      onClipStart?.call(i);
       await _waitForVoiceCompletion(handle, token);
       if (token != _requestToken) return;
       onClipEnd?.call(i);

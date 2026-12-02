@@ -63,14 +63,12 @@ class SameDifferentExerciseView extends StatelessWidget {
                     _ClipBadge(
                       label: 'Clip A',
                       active: activePairClipIndex == 0,
-                      colors: colors,
                       onTap: () => onPlayClip(0),
                     ),
                     const SizedBox(width: 12),
                     _ClipBadge(
                       label: 'Clip B',
                       active: activePairClipIndex == 1,
-                      colors: colors,
                       onTap: () => onPlayClip(1),
                     ),
                   ],
@@ -243,26 +241,24 @@ class _ClipBadge extends StatelessWidget {
   const _ClipBadge({
     required this.label,
     required this.active,
-    required this.colors,
     required this.onTap,
   });
 
   final String label;
   final bool active;
-  final LessonFeedbackColors colors;
   final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    final fillColor = active ? colors.activeFill : scheme.surface;
-    final borderColor = active ? colors.activeBorder : scheme.outline;
-    final iconColor = active ? colors.activeBorder : scheme.primary;
+    final fillColor = active ? scheme.primaryContainer : scheme.surface;
+    final borderColor = active ? scheme.primary : scheme.outline;
+    final iconColor = active ? scheme.onPrimaryContainer : scheme.primary;
+    final textColor = active ? scheme.onPrimaryContainer : scheme.onSurface;
 
     return Semantics(
       button: onTap != null,
-      child: AnimatedContainer(
-        duration: const Duration(milliseconds: 160),
+      child: Container(
         decoration: BoxDecoration(
           color: fillColor,
           border: Border.all(color: borderColor, width: 1.3),
@@ -274,6 +270,8 @@ class _ClipBadge extends StatelessWidget {
           child: InkWell(
             onTap: onTap,
             borderRadius: BorderRadius.circular(20),
+            splashColor: scheme.primary.withValues(alpha: 0.14),
+            highlightColor: scheme.primary.withValues(alpha: 0.08),
             child: ConstrainedBox(
               constraints: const BoxConstraints(minHeight: 48),
               child: Padding(
@@ -287,6 +285,7 @@ class _ClipBadge extends StatelessWidget {
                       label,
                       style: Theme.of(context).textTheme.labelMedium?.copyWith(
                         fontWeight: FontWeight.bold,
+                        color: textColor,
                       ),
                     ),
                   ],

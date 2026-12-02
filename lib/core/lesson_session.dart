@@ -58,6 +58,7 @@ class LessonSession {
   int _retryCounter = 0;
   int _coreFirstAttemptCorrect = 0;
   int _submittedGradedCount = 0;
+  double _maxProgressFraction = 0.0;
   TrialFeedback? _currentFeedback;
   SessionOutcome? _outcome;
 
@@ -89,8 +90,7 @@ class LessonSession {
     return null;
   }
 
-  /// Fractional progress `(0.0..1.0)` across active steps (warmups + graded queue).
-  double get progressFraction {
+  double _rawProgressFraction() {
     final total = warmupTrials.length + _gradedQueue.length;
     if (total == 0) return 1.0;
     if (_phase == SessionPhase.summary) return 1.0;
@@ -99,6 +99,12 @@ class LessonSession {
         : _warmupIndex + _gradedIndex;
     return (done / total).clamp(0.0, 1.0);
   }
+
+  /// Fractional progress `(0.0..1.0)` across active steps (warmups + graded queue).
+  ///
+  /// Clamped monotonically so adding a retry on a miss never pulls the bar
+  /// backward.
+  double get progressFraction => max(_maxProgressFraction, _rawProgressFraction());
 
   /// Starts a curriculum lesson (1.1–7.4) or cumulative unit review.
   factory LessonSession.startLesson(
@@ -257,6 +263,7 @@ class LessonSession {
     } else {
       _finishSession();
     }
+    _maxProgressFraction = progressFraction;
   }
 
   /// Submits `Same` or `Different` for the current ungraded warmup trial.
@@ -383,6 +390,7 @@ class LessonSession {
       } else {
         _finishSession();
       }
+      _maxProgressFraction = progressFraction;
       return;
     }
 
@@ -392,6 +400,7 @@ class LessonSession {
     } else {
       _finishSession();
     }
+    _maxProgressFraction = progressFraction;
   }
 
   /// Returns updated [ReviewItem] records computed from Daily Review outcomes.

@@ -308,6 +308,8 @@ class _ChoiceCardsHeader extends StatelessWidget {
                       child: InkWell(
                         onTap: canReplayHeader ? onReplayDisplayed : null,
                         borderRadius: BorderRadius.circular(10),
+                        splashColor: highlightColor.withValues(alpha: 0.14),
+                        highlightColor: highlightColor.withValues(alpha: 0.08),
                         child: ConstrainedBox(
                           constraints: const BoxConstraints(minHeight: 48),
                           child: Center(
@@ -370,6 +372,8 @@ class _ChoiceCardTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final errorFill = scheme.error.withValues(alpha: isDark ? 0.18 : 0.12);
     // Right answer stays green and wrong guess stays red, even while playing
     // (only the tint deepens); other cards use a neutral playing fill.
     final Color cardFill = isTarget
@@ -378,14 +382,19 @@ class _ChoiceCardTile extends StatelessWidget {
               : colors.successFill)
         : (isWrongGuess
               ? (isPlaying
-                    ? scheme.error.withValues(alpha: 0.25)
-                    : scheme.errorContainer)
+                    ? scheme.error.withValues(alpha: 0.28)
+                    : errorFill)
               : (isPlaying ? colors.activeFill : scheme.surface));
     final Color borderColor = isTarget
         ? colors.success
         : (isWrongGuess
               ? scheme.error
               : (isPlaying ? colors.activeBorder : scheme.outlineVariant));
+    final Color splashAccent = isTarget
+        ? colors.success
+        : (isWrongGuess
+              ? scheme.error
+              : (isAnswered ? colors.activeBorder : scheme.primary));
     final showStatusBadge = isTarget || isWrongGuess;
     final hasAudio = option.syllableEntry != null;
     final double rightInset = isGridTile ? 22 : 28;
@@ -394,9 +403,7 @@ class _ChoiceCardTile extends StatelessWidget {
     return Stack(
       fit: StackFit.passthrough,
       children: [
-        AnimatedContainer(
-          duration: const Duration(milliseconds: 180),
-          curve: Curves.easeOut,
+        Container(
           constraints: BoxConstraints(minHeight: minHeight),
           decoration: BoxDecoration(
             color: cardFill,
@@ -409,6 +416,8 @@ class _ChoiceCardTile extends StatelessWidget {
             child: InkWell(
               onTap: onTap,
               borderRadius: BorderRadius.circular(12),
+              splashColor: splashAccent.withValues(alpha: 0.14),
+              highlightColor: splashAccent.withValues(alpha: 0.08),
               child: Padding(
                 padding: EdgeInsets.fromLTRB(leftInset, 10, rightInset, 10),
                 child: option.tone != null

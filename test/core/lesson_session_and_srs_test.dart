@@ -607,4 +607,83 @@ void main() {
     );
     expect(dailySession.currentTrial!.targetComponent, ComponentType.tone);
   });
+
+  test('progressFraction never moves backward when a wrong answer adds a retry', () {
+    final catalog = [
+      const SyllableEntry(
+        syllable: 'baa1',
+        path: 'aa/1/baa1.opus',
+        initial: 'b',
+        nucleus: 'aa',
+        coda: '',
+        tone: 1,
+        initialGroup: 1,
+        priority: 0,
+      ),
+      const SyllableEntry(
+        syllable: 'baa4',
+        path: 'aa/4/baa4.opus',
+        initial: 'b',
+        nucleus: 'aa',
+        coda: '',
+        tone: 4,
+        initialGroup: 1,
+        priority: 0,
+      ),
+      const SyllableEntry(
+        syllable: 'maa1',
+        path: 'aa/1/maa1.opus',
+        initial: 'm',
+        nucleus: 'aa',
+        coda: '',
+        tone: 1,
+        initialGroup: 1,
+        priority: 0,
+      ),
+      const SyllableEntry(
+        syllable: 'maa4',
+        path: 'aa/4/maa4.opus',
+        initial: 'm',
+        nucleus: 'aa',
+        coda: '',
+        tone: 4,
+        initialGroup: 1,
+        priority: 0,
+      ),
+    ];
+
+    final session = LessonSession.startLesson(
+      Curriculum.lessonById('u1_l1_high_vs_low')!,
+      catalog: catalog,
+      random: Random(7),
+    );
+    session.completeHearAndCompare();
+
+    var previous = session.progressFraction;
+    expect(previous, 0.0);
+
+    var answeredWrongOnce = false;
+    while (session.phase != SessionPhase.summary) {
+      final trial = session.currentTrial!;
+      if (session.phase == SessionPhase.warmup) {
+        session.submitSameDifferent(pickedSame: trial.isSamePair ?? true);
+      } else {
+        final pickWrong = !answeredWrongOnce;
+        answeredWrongOnce = true;
+        final choice = pickWrong
+            ? trial.choices.firstWhere((c) => c.value != trial.expectedChoiceValue)
+            : trial.choices.firstWhere((c) => c.value == trial.expectedChoiceValue);
+        session.submitChoice(choice);
+        // Immediately during feedback (after retry insertion), bar must not dip backward.
+        expect(session.progressFraction, greaterThanOrEqualTo(previous));
+        previous = session.progressFraction;
+      }
+      session.advanceAfterFeedback();
+      expect(session.progressFraction, greaterThanOrEqualTo(previous));
+      previous = session.progressFraction;
+    }
+
+    expect(answeredWrongOnce, isTrue);
+    expect(session.progressFraction, 1.0);
+  });
 }

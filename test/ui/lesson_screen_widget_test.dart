@@ -141,6 +141,15 @@ void main() {
     expect(find.text('Tap to compare'), findsNothing);
     expect(find.text('Play All'), findsNothing);
     expect(find.text('Start Practice'), findsOneWidget);
+    final introCardInkWell = tester.widget<InkWell>(
+      find.ancestor(
+        of: find.byIcon(Icons.volume_up_outlined).first,
+        matching: find.byType(InkWell),
+      ).first,
+    );
+    final introScheme = Theme.of(tester.element(find.text('Start Practice'))).colorScheme;
+    expect(introCardInkWell.splashFactory, isNull);
+    expect(introCardInkWell.splashColor, introScheme.primary.withValues(alpha: 0.14));
     expect(find.text('1 · High Level'), findsOneWidget);
     expect(find.byType(PitchContourBox), findsNWidgets(2));
     expect(audio.playedPaths, isEmpty);
@@ -233,13 +242,24 @@ void main() {
       ])
         label: (
           topLeft: tester.getTopLeft(
-            find.ancestor(of: find.text(label), matching: find.byType(AnimatedContainer)).first,
+            find.ancestor(of: find.text(label), matching: find.byType(Container)).first,
           ),
           size: tester.getSize(
-            find.ancestor(of: find.text(label), matching: find.byType(AnimatedContainer)).first,
+            find.ancestor(of: find.text(label), matching: find.byType(Container)).first,
           ),
         ),
     };
+
+    final cardInkWell = tester.widget<InkWell>(
+      find.ancestor(of: find.text('High Level'), matching: find.byType(InkWell)).first,
+    );
+    final cardScheme = Theme.of(tester.element(find.text('High Level'))).colorScheme;
+    expect(
+      find.ancestor(of: find.text('High Level'), matching: find.byType(AnimatedContainer)),
+      findsNothing,
+    );
+    expect(cardInkWell.splashFactory, isNull);
+    expect(cardInkWell.splashColor, cardScheme.primary.withValues(alpha: 0.14));
 
     await tester.tap(find.text('High Level'));
     await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 20)));
@@ -252,7 +272,7 @@ void main() {
 
     for (final label in beforeBoxes.keys) {
       final cardFinder = find
-          .ancestor(of: find.text(label), matching: find.byType(AnimatedContainer))
+          .ancestor(of: find.text(label), matching: find.byType(Container))
           .first;
       expect(tester.getTopLeft(cardFinder), beforeBoxes[label]!.topLeft);
       expect(tester.getSize(cardFinder), beforeBoxes[label]!.size);
@@ -302,6 +322,37 @@ void main() {
     await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 20)));
     await tester.pumpAndSettle();
     expect(find.byType(FeedbackToneWheelPanel), findsOneWidget);
+    final targetBtn = tester.widget<OutlinedButton>(
+      find.ancestor(of: find.text('Target'), matching: find.byType(OutlinedButton)).first,
+    );
+    final guessBtn = tester.widget<OutlinedButton>(
+      find.ancestor(of: find.text('Guess'), matching: find.byType(OutlinedButton)).first,
+    );
+    final wheelScheme = Theme.of(tester.element(find.text('Target'))).colorScheme;
+    expect(targetBtn.style?.splashFactory, isNull);
+    final targetPressed = targetBtn.style?.overlayColor?.resolve({WidgetState.pressed});
+    expect(targetPressed, isNotNull);
+    expect((targetPressed!.r, targetPressed.g, targetPressed.b), (
+      wheelScheme.primary.r,
+      wheelScheme.primary.g,
+      wheelScheme.primary.b,
+    ));
+    expect(guessBtn.style?.splashFactory, isNull);
+    final guessPressed = guessBtn.style?.overlayColor?.resolve({WidgetState.pressed});
+    expect(guessPressed, isNotNull);
+    expect((guessPressed!.r, guessPressed.g, guessPressed.b), (
+      wheelScheme.error.r,
+      wheelScheme.error.g,
+      wheelScheme.error.b,
+    ));
+    expect(
+      find.ancestor(of: find.text('Target'), matching: find.byType(AnimatedContainer)),
+      findsNothing,
+    );
+    expect(
+      find.ancestor(of: find.text('Target'), matching: find.byType(AnimatedOpacity)),
+      findsNothing,
+    );
     expect(find.textContaining('Initial:'), findsOneWidget);
     expect(find.textContaining('Final:'), findsOneWidget);
     expect(find.textContaining('Tone:'), findsOneWidget);
@@ -380,9 +431,9 @@ void main() {
     BoxDecoration decorationFor(String label) {
       final finder = find.ancestor(
         of: find.text(label),
-        matching: find.byType(AnimatedContainer),
+        matching: find.byType(Container),
       );
-      return tester.widget<AnimatedContainer>(finder.first).decoration!
+      return tester.widget<Container>(finder.first).decoration!
           as BoxDecoration;
     }
 
@@ -417,6 +468,16 @@ void main() {
     expect(ctrl.activePlayingChoiceValue, wrongChoice.value);
     expect(ctrl.displayedFeedbackChoiceValue, wrongChoice.value);
     expect(decorationFor(wrongLabel).border!.top.width, 1.5);
+    final wrongCardInkWell = tester.widget<InkWell>(
+      find.ancestor(of: find.text(wrongLabel), matching: find.byType(InkWell)).first,
+    );
+    final wrongScheme = Theme.of(tester.element(find.text(wrongLabel))).colorScheme;
+    final expectedColors = LessonFeedbackColors.of(tester.element(find.text(expectedLabel)));
+    final expectedCardInkWell = tester.widget<InkWell>(
+      find.ancestor(of: find.text(expectedLabel), matching: find.byType(InkWell)).first,
+    );
+    expect(wrongCardInkWell.splashColor, wrongScheme.error.withValues(alpha: 0.14));
+    expect(expectedCardInkWell.splashColor, expectedColors.success.withValues(alpha: 0.14));
 
     // End Clip 0 -> 450ms pause clears active playing while header keeps the guess.
     ctrlAudio.gapDone = null;
@@ -488,6 +549,15 @@ void main() {
     expect(find.text('Phonetics'), findsOneWidget);
     expect(find.textContaining('IPA [pʰ]'), findsNothing);
     expect(find.text('Start Practice'), findsOneWidget);
+    final introCardInkWell = tester.widget<InkWell>(
+      find.ancestor(
+        of: find.byIcon(Icons.volume_up_outlined).first,
+        matching: find.byType(InkWell),
+      ).first,
+    );
+    final introScheme = Theme.of(tester.element(find.text('Start Practice'))).colorScheme;
+    expect(introCardInkWell.splashFactory, isNull);
+    expect(introCardInkWell.splashColor, introScheme.primary.withValues(alpha: 0.14));
     expect(
       tester.getBottomRight(find.text('Start Practice')).dy,
       lessThanOrEqualTo(640),
@@ -509,12 +579,17 @@ void main() {
     );
     expect(tester.takeException(), isNull);
 
-    // Advance to Warmup -> progress strip renders below AppBar, info_outline in AppBar actions stops audio and opens modal sheet.
+    // Advance to Warmup -> full-width progress bar renders below AppBar without step numbers; info_outline in AppBar actions stops audio and opens modal sheet.
     await tester.tap(find.text('Start Practice'));
     await tester.pumpAndSettle();
     expect(ctrl.phase, SessionPhase.warmup);
     expect(find.byType(LinearProgressIndicator), findsOneWidget);
-    expect(find.text('Warmup 1/2'), findsOneWidget);
+    expect(find.text('Warmup 1/2'), findsNothing);
+    expect(find.text('1/2'), findsNothing);
+    expect(
+      tester.getSize(find.byType(LinearProgressIndicator)).width,
+      greaterThanOrEqualTo(330),
+    );
     expect(
       tester.getTopLeft(find.byType(LinearProgressIndicator)).dy,
       greaterThanOrEqualTo(tester.getBottomLeft(find.byType(AppBar)).dy),
@@ -557,8 +632,27 @@ void main() {
 
     final sameFinder = find.ancestor(of: find.text('Same'), matching: find.byType(AnimatedContainer)).first;
     final diffFinder = find.ancestor(of: find.text('Different'), matching: find.byType(AnimatedContainer)).first;
-    final clipAFinder = find.ancestor(of: find.text('Clip A'), matching: find.byType(AnimatedContainer)).first;
-    final clipBFinder = find.ancestor(of: find.text('Clip B'), matching: find.byType(AnimatedContainer)).first;
+    final clipAFinder = find.ancestor(of: find.text('Clip A'), matching: find.byType(Container)).first;
+    final clipBFinder = find.ancestor(of: find.text('Clip B'), matching: find.byType(Container)).first;
+    final clipAInkWell = tester.widget<InkWell>(
+      find.ancestor(of: find.text('Clip A'), matching: find.byType(InkWell)).first,
+    );
+    final clipBInkWell = tester.widget<InkWell>(
+      find.ancestor(of: find.text('Clip B'), matching: find.byType(InkWell)).first,
+    );
+    expect(
+      find.ancestor(of: find.text('Clip A'), matching: find.byType(AnimatedContainer)),
+      findsNothing,
+    );
+    expect(
+      find.ancestor(of: find.text('Clip B'), matching: find.byType(AnimatedContainer)),
+      findsNothing,
+    );
+    final clipScheme = Theme.of(tester.element(find.text('Clip A'))).colorScheme;
+    expect(clipAInkWell.splashFactory, isNull);
+    expect(clipAInkWell.splashColor, clipScheme.primary.withValues(alpha: 0.14));
+    expect(clipBInkWell.splashFactory, isNull);
+    expect(clipBInkWell.splashColor, clipScheme.primary.withValues(alpha: 0.14));
 
     expect(tester.getSize(clipAFinder).height, greaterThanOrEqualTo(48));
     expect(tester.getSize(clipBFinder).height, greaterThanOrEqualTo(48));
@@ -628,6 +722,84 @@ void main() {
     expect(audio.playedPaths.length, playsBeforeClips + 2);
   });
 
+  testWidgets('Clip A and Clip B show primaryContainer color only while actively playing', (tester) async {
+    final controllableAudio = _ControllableAudioService();
+    final spec11 = Curriculum.lessonById('u1_l1_high_vs_low')!;
+    final ctrl = LessonSessionController(
+      syllableRepository: syllableRepo,
+      bundleRepository: bundleRepo,
+      statsRepository: statsRepo,
+      progressRepository: progressRepo,
+      audioService: controllableAudio,
+      lessonSpec: spec11,
+      random: Random(42),
+    );
+    addTearDown(ctrl.dispose);
+    await tester.runAsync(() => ctrl.initialize());
+
+    tester.view.physicalSize = const Size(360, 640);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    await tester.pumpWidget(
+      MaterialApp(home: LessonScreen(controller: ctrl, onRetryLesson: () {})),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Start Practice'));
+    await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 20)));
+    await tester.pump();
+
+    Color? clipFill(String label) {
+      final container = tester.widget<Container>(
+        find.ancestor(of: find.text(label), matching: find.byType(Container)).first,
+      );
+      return (container.decoration! as BoxDecoration).color;
+    }
+
+    Color? clipBorder(String label) {
+      final container = tester.widget<Container>(
+        find.ancestor(of: find.text(label), matching: find.byType(Container)).first,
+      );
+      return (container.decoration! as BoxDecoration).border?.top.color;
+    }
+
+    final scheme = Theme.of(tester.element(find.text('Clip A'))).colorScheme;
+
+    // While auto-play is on Clip A.
+    expect(ctrl.activePairClipIndex, 0);
+    expect(clipFill('Clip A'), scheme.primaryContainer);
+    expect(clipBorder('Clip A'), scheme.primary);
+    expect(clipFill('Clip B'), scheme.surface);
+    expect(clipBorder('Clip B'), scheme.outline);
+
+    // Finish Clip A -> gap -> both idle.
+    controllableAudio.clipDone!.complete();
+    await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 20)));
+    await tester.pump();
+    expect(ctrl.activePairClipIndex, isNull);
+    expect(clipFill('Clip A'), scheme.surface);
+    expect(clipFill('Clip B'), scheme.surface);
+
+    // Gap finishes -> Clip B active.
+    controllableAudio.gapDone!.complete();
+    await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 20)));
+    await tester.pump();
+    expect(ctrl.activePairClipIndex, 1);
+    expect(clipFill('Clip A'), scheme.surface);
+    expect(clipFill('Clip B'), scheme.primaryContainer);
+    expect(clipBorder('Clip B'), scheme.primary);
+
+    // Finish Clip B -> both idle again.
+    controllableAudio.clipDone!.complete();
+    await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 20)));
+    await tester.pump();
+    expect(ctrl.activePairClipIndex, isNull);
+    expect(clipFill('Clip A'), scheme.surface);
+    expect(clipFill('Clip B'), scheme.surface);
+  });
+
   testWidgets('Wrong card only shakes horizontally without moving Target/other cards', (tester) async {
     final spec34 = Curriculum.lessonById('u3_l4_six_tone_check')!;
     final ctrl = await pumpLesson(tester, spec34);
@@ -687,7 +859,7 @@ void main() {
         findsNothing,
       );
     }
-    final noneCardFinder = find.ancestor(of: find.text('None'), matching: find.byType(AnimatedContainer)).first;
+    final noneCardFinder = find.ancestor(of: find.text('None'), matching: find.byType(Container)).first;
     final nonePosBefore = tester.getTopLeft(noneCardFinder);
     final noneSizeBefore = tester.getSize(noneCardFinder);
     await tester.tap(find.text('None'));
@@ -759,7 +931,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(tester.takeException(), isNull);
 
-    final firstCard = find.ancestor(of: find.text('High Level'), matching: find.byType(AnimatedContainer)).first;
+    final firstCard = find.ancestor(of: find.text('High Level'), matching: find.byType(Container)).first;
     final topBeforeError = tester.getTopLeft(firstCard);
 
     final wrongChoice = ctrl.currentTrial!.choices.firstWhere(
