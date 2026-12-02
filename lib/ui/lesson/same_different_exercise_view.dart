@@ -216,7 +216,12 @@ class _SameDifferentHeader extends StatelessWidget {
                               baseStyle: titleStyle,
                               highlightColor: colors.compareAccent,
                             ),
-                            const TextSpan(text: ' vs. '),
+                            TextSpan(
+                              text: ' vs. ',
+                              style: titleStyle?.copyWith(
+                                color: scheme.onSurface.withValues(alpha: 0.56),
+                              ),
+                            ),
                             ...JyutpingSegmentHighlighter.buildSpans(
                               syllableKey: pairEntry.key,
                               component: comparedComponent,
@@ -341,9 +346,9 @@ class _TactileChoiceButton extends StatelessWidget {
       borderColor = colors.success;
       trailing = Icon(Icons.check_circle, size: 24, color: colors.success);
     } else if (showRed) {
-      fillColor = scheme.errorContainer;
-      borderColor = scheme.error;
-      trailing = Icon(Icons.cancel, size: 24, color: scheme.error);
+      fillColor = colors.errorFill;
+      borderColor = colors.error;
+      trailing = Icon(Icons.cancel, size: 24, color: colors.error);
     } else {
       fillColor = scheme.surface;
       borderColor = scheme.outlineVariant;

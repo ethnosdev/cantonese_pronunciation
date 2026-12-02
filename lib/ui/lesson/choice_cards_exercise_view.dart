@@ -219,7 +219,7 @@ class _ChoiceCardsHeader extends StatelessWidget {
 
     final Color highlightColor = isTargetShown
         ? colors.success
-        : (isWrongGuessShown ? scheme.error : scheme.primary);
+        : (isWrongGuessShown ? colors.error : scheme.primary);
 
     final bool canReplayHeader =
         isAnswered &&
@@ -372,28 +372,22 @@ class _ChoiceCardTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    final errorFill = scheme.error.withValues(alpha: isDark ? 0.18 : 0.12);
     // Right answer stays green and wrong guess stays red, even while playing
     // (only the tint deepens); other cards use a neutral playing fill.
     final Color cardFill = isTarget
-        ? (isPlaying
-              ? colors.success.withValues(alpha: 0.28)
-              : colors.successFill)
+        ? (isPlaying ? colors.successPlayingFill : colors.successFill)
         : (isWrongGuess
-              ? (isPlaying
-                    ? scheme.error.withValues(alpha: 0.28)
-                    : errorFill)
+              ? (isPlaying ? colors.errorPlayingFill : colors.errorFill)
               : (isPlaying ? colors.activeFill : scheme.surface));
     final Color borderColor = isTarget
         ? colors.success
         : (isWrongGuess
-              ? scheme.error
+              ? colors.error
               : (isPlaying ? colors.activeBorder : scheme.outlineVariant));
     final Color splashAccent = isTarget
         ? colors.success
         : (isWrongGuess
-              ? scheme.error
+              ? colors.error
               : (isAnswered ? colors.activeBorder : scheme.primary));
     final showStatusBadge = isTarget || isWrongGuess;
     final hasAudio = option.syllableEntry != null;
@@ -438,7 +432,7 @@ class _ChoiceCardTile extends StatelessWidget {
                       isTarget ? Icons.check_circle : Icons.cancel,
                       key: ValueKey('status_$isTarget'),
                       size: 16,
-                      color: isTarget ? colors.success : scheme.error,
+                      color: isTarget ? colors.success : colors.error,
                     )
                   : const SizedBox.shrink(),
             ),

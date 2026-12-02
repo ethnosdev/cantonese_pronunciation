@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/syllable_models.dart';
+import 'feedback_colors.dart';
 import 'pitch_contour_painter.dart';
 
 /// Post-submit grading summary, Target/Guess playback, and 1-6 Tone Wheel.
@@ -42,6 +43,7 @@ class FeedbackToneWheelPanel extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
+    final colors = LessonFeedbackColors.of(context);
     final toneByNumber = {for (final e in result.toneFamily) e.tone: e};
     final isChecked = const {'p', 't', 'k'}.contains(result.target.coda);
     final badges = _displayGrades();
@@ -58,7 +60,7 @@ class FeedbackToneWheelPanel extends StatelessWidget {
               children: [
                 Icon(
                   result.isAllCorrect ? Icons.check_circle : Icons.cancel,
-                  color: result.isAllCorrect ? scheme.primary : scheme.error,
+                  color: result.isAllCorrect ? colors.success : colors.error,
                 ),
                 const SizedBox(width: 8),
                 Expanded(
@@ -98,8 +100,8 @@ class FeedbackToneWheelPanel extends StatelessWidget {
                     syllable: result.target.syllable,
                     tone: result.target.tone,
                     isCheckedTone: isChecked,
-                    accentColor: scheme.primary,
-                    fillColor: scheme.primaryContainer,
+                    accentColor: colors.success,
+                    fillColor: colors.successFill,
                     isPlaying: activeClipIndex == 0,
                     isDimmed: activeClipIndex != null && activeClipIndex != 0,
                     onPressed: onPlayTarget,
@@ -117,9 +119,9 @@ class FeedbackToneWheelPanel extends StatelessWidget {
                       't',
                       'k',
                     }.contains(result.guessedKey.coda),
-                    accentColor: scheme.error,
-                    fillColor: scheme.errorContainer,
-                    contourColor: scheme.secondary,
+                    accentColor: colors.error,
+                    fillColor: colors.errorFill,
+                    contourColor: colors.error,
                     isPlaying: activeClipIndex == 1,
                     isDimmed: activeClipIndex != null && activeClipIndex != 1,
                     onPressed: result.isGuessPlayable ? onPlayGuess : null,
@@ -213,7 +215,7 @@ class _ComponentBadge extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
+    final colors = LessonFeedbackColors.of(context);
     final ok = grade.isCorrect;
     final exp = grade.expected.isEmpty
         ? ComponentType.noneLabel
@@ -225,13 +227,13 @@ class _ComponentBadge extends StatelessWidget {
     final text = ok
         ? '$compLabel: $exp ✓'
         : '$compLabel: $guess → $exp ✗';
+    final badgeAccent = ok ? colors.success : colors.error;
     return Chip(
       visualDensity: VisualDensity.compact,
       padding: EdgeInsets.zero,
       label: Text(text, style: const TextStyle(fontSize: 13)),
-      backgroundColor: ok
-          ? scheme.primaryContainer.withValues(alpha: 0.6)
-          : scheme.errorContainer,
+      side: BorderSide(color: badgeAccent.withValues(alpha: 0.4)),
+      backgroundColor: ok ? colors.successFill : colors.errorFill,
     );
   }
 }
@@ -284,6 +286,7 @@ class _ComparisonActionButton extends StatelessWidget {
         child: OutlinedButton(
           onPressed: onPressed,
           style: OutlinedButton.styleFrom(
+            foregroundColor: scheme.onSurface,
             overlayColor: accentColor,
             padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
             backgroundColor: isPlaying ? fillColor : null,
@@ -301,9 +304,16 @@ class _ComparisonActionButton extends StatelessWidget {
               Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  Icon(icon, size: 16),
+                  Icon(icon, size: 16, color: accentColor),
                   const SizedBox(width: 4),
-                  Text(roleLabel, style: const TextStyle(fontSize: 13)),
+                  Text(
+                    roleLabel,
+                    style: TextStyle(
+                      fontSize: 13,
+                      color: accentColor,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
                 ],
               ),
               const SizedBox(height: 2),
@@ -329,7 +339,7 @@ class _ComparisonActionButton extends StatelessWidget {
                     isCheckedTone: isCheckedTone,
                     width: 28,
                     height: 16,
-                    color: contourColor,
+                    color: contourColor ?? accentColor,
                     showGuides: false,
                   ),
                 ],

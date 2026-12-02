@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/syllable_models.dart';
+import 'feedback_colors.dart';
 
 /// Displays the progressively built Jyutping syllable with tappable step segments.
 class PracticeSlotsBar extends StatelessWidget {
@@ -166,10 +167,11 @@ class _SyllableSegment extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
+    final colors = LessonFeedbackColors.of(context);
 
     Color textColor;
     if (grade != null) {
-      textColor = grade!.isCorrect ? scheme.primary : scheme.error;
+      textColor = grade!.isCorrect ? colors.success : colors.error;
     } else if (active) {
       textColor = scheme.primary;
     } else if (isPlaceholder || isMutedSymbol) {

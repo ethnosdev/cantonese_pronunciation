@@ -9,6 +9,7 @@ import '../state/lesson_session_controller.dart';
 import 'lesson/choice_cards_exercise_view.dart';
 import 'lesson/same_different_exercise_view.dart';
 import 'widgets/audio_error_banner.dart';
+import 'widgets/feedback_colors.dart';
 import 'widgets/feedback_tone_wheel_panel.dart';
 import 'widgets/pitch_contour_painter.dart';
 import 'widgets/practice_slots_bar.dart';
@@ -713,6 +714,7 @@ class _SummaryView extends StatelessWidget {
     final outcome = controller.outcome;
     if (outcome == null) return const SizedBox.shrink();
     final scheme = Theme.of(context).colorScheme;
+    final colors = LessonFeedbackColors.of(context);
 
     if (outcome.isDailyReview) {
       return Card(
@@ -721,7 +723,7 @@ class _SummaryView extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Icon(Icons.task_alt, size: 44, color: scheme.primary),
+              Icon(Icons.task_alt, size: 44, color: colors.success),
               const SizedBox(height: 10),
               Text(
                 'Daily Review Complete',
@@ -752,7 +754,7 @@ class _SummaryView extends StatelessWidget {
                               ? 'Reset → 1d'
                               : 'Next in ${u.newIntervalDays}d',
                           style: TextStyle(
-                            color: u.lapsed ? scheme.error : scheme.primary,
+                            color: u.lapsed ? colors.error : colors.success,
                             fontWeight: FontWeight.w600,
                           ),
                         ),
@@ -803,7 +805,7 @@ class _SummaryView extends StatelessWidget {
             Icon(
               outcome.passed ? Icons.check_circle : Icons.refresh,
               size: 44,
-              color: outcome.passed ? scheme.primary : scheme.secondary,
+              color: outcome.passed ? colors.success : scheme.secondary,
             ),
             const SizedBox(height: 10),
             Text(

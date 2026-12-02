@@ -200,33 +200,7 @@ class _CantonesePronunciationAppState extends State<CantonesePronunciationApp> {
     );
   }
 
-  ThemeData _buildTheme(Brightness brightness) {
-    const seed = Color(0xFF0F766E);
-    final base = ThemeData(
-      colorSchemeSeed: seed,
-      brightness: brightness,
-      useMaterial3: true,
-    );
-    final text = base.textTheme;
-    return base.copyWith(
-      textTheme: text.copyWith(
-        headlineSmall: text.headlineSmall?.copyWith(fontSize: 26),
-        titleLarge: text.titleLarge?.copyWith(fontSize: 24),
-        titleMedium: text.titleMedium?.copyWith(fontSize: 18),
-        titleSmall: text.titleSmall?.copyWith(fontSize: 16),
-        bodyLarge: text.bodyLarge?.copyWith(fontSize: 18),
-        bodyMedium: text.bodyMedium?.copyWith(fontSize: 16),
-        bodySmall: text.bodySmall?.copyWith(fontSize: 14),
-        labelLarge: text.labelLarge?.copyWith(fontSize: 16),
-        labelMedium: text.labelMedium?.copyWith(fontSize: 14),
-        labelSmall: text.labelSmall?.copyWith(fontSize: 13),
-      ),
-      cardTheme: CardThemeData(
-        elevation: 0,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-      ),
-    );
-  }
+  ThemeData _buildTheme(Brightness brightness) => buildAppTheme(brightness);
 
   @override
   Widget build(BuildContext context) {
@@ -281,6 +255,45 @@ class _CantonesePronunciationAppState extends State<CantonesePronunciationApp> {
       },
     );
   }
+}
+
+/// Builds the light or dark Material 3 [ThemeData] with tuned error tokens.
+ThemeData buildAppTheme(Brightness brightness) {
+  const seed = Color(0xFF0F766E);
+  final isDark = brightness == Brightness.dark;
+  final base = ThemeData(
+    colorSchemeSeed: seed,
+    brightness: brightness,
+    useMaterial3: true,
+  );
+  final scheme = base.colorScheme.copyWith(
+    error: isDark ? const Color(0xFFF87171) : const Color(0xFFC62828),
+    onError: isDark ? const Color(0xFF450A0A) : Colors.white,
+    errorContainer:
+        isDark ? const Color(0xFF4C1D24) : const Color(0xFFFEE2E2),
+    onErrorContainer:
+        isDark ? const Color(0xFFFECACA) : const Color(0xFF7F1D1D),
+  );
+  final text = base.textTheme;
+  return base.copyWith(
+    colorScheme: scheme,
+    textTheme: text.copyWith(
+      headlineSmall: text.headlineSmall?.copyWith(fontSize: 26),
+      titleLarge: text.titleLarge?.copyWith(fontSize: 24),
+      titleMedium: text.titleMedium?.copyWith(fontSize: 18),
+      titleSmall: text.titleSmall?.copyWith(fontSize: 16),
+      bodyLarge: text.bodyLarge?.copyWith(fontSize: 18),
+      bodyMedium: text.bodyMedium?.copyWith(fontSize: 16),
+      bodySmall: text.bodySmall?.copyWith(fontSize: 14),
+      labelLarge: text.labelLarge?.copyWith(fontSize: 16),
+      labelMedium: text.labelMedium?.copyWith(fontSize: 14),
+      labelSmall: text.labelSmall?.copyWith(fontSize: 13),
+    ),
+    cardTheme: CardThemeData(
+      elevation: 0,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+    ),
+  );
 }
 
 class _LessonRouteHost extends StatefulWidget {

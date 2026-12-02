@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:io';
 import 'dart:math';
 
+import 'package:cantonese_pronunciation/app.dart';
 import 'package:cantonese_pronunciation/core/curriculum.dart';
 import 'package:cantonese_pronunciation/core/lesson_spec.dart';
 import 'package:cantonese_pronunciation/core/syllable_models.dart';
@@ -329,13 +330,14 @@ void main() {
       find.ancestor(of: find.text('Guess'), matching: find.byType(OutlinedButton)).first,
     );
     final wheelScheme = Theme.of(tester.element(find.text('Target'))).colorScheme;
+    final wheelColors = LessonFeedbackColors.of(tester.element(find.text('Target')));
     expect(targetBtn.style?.splashFactory, isNull);
     final targetPressed = targetBtn.style?.overlayColor?.resolve({WidgetState.pressed});
     expect(targetPressed, isNotNull);
     expect((targetPressed!.r, targetPressed.g, targetPressed.b), (
-      wheelScheme.primary.r,
-      wheelScheme.primary.g,
-      wheelScheme.primary.b,
+      wheelColors.success.r,
+      wheelColors.success.g,
+      wheelColors.success.b,
     ));
     expect(guessBtn.style?.splashFactory, isNull);
     final guessPressed = guessBtn.style?.overlayColor?.resolve({WidgetState.pressed});
@@ -964,6 +966,17 @@ void main() {
           .toList();
     }
 
+    // Non-highlighted segments are muted at 56% alpha for high segment separation.
+    final spans = JyutpingSegmentHighlighter.buildSpans(
+      syllableKey: const SyllableKey(initial: 'b', nucleus: 'aa', coda: '', tone: 1),
+      component: ComponentType.initial,
+      baseStyle: baseStyle,
+      highlightColor: highlight,
+    ).whereType<TextSpan>().toList();
+    expect(spans[0].style?.color, highlight);
+    expect(spans[1].style?.color, baseStyle.color!.withValues(alpha: 0.56));
+    expect(spans[2].style?.color, baseStyle.color!.withValues(alpha: 0.56));
+
     // Tone -> digit.
     expect(
       highlightedTexts(
@@ -1019,6 +1032,49 @@ void main() {
       ),
       ['h', 'm'],
     );
+  });
+
+  testWidgets('buildAppTheme and LessonFeedbackColors provide tuned light and dark semantic palettes', (tester) async {
+    late LessonFeedbackColors lightColors;
+    late ColorScheme lightScheme;
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: buildAppTheme(Brightness.light),
+        home: Builder(
+          builder: (ctx) {
+            lightColors = LessonFeedbackColors.of(ctx);
+            lightScheme = Theme.of(ctx).colorScheme;
+            return const SizedBox.shrink();
+          },
+        ),
+      ),
+    );
+    expect(lightScheme.error, const Color(0xFFC62828));
+    expect(lightScheme.errorContainer, const Color(0xFFFEE2E2));
+    expect(lightColors.success, const Color(0xFF15803D));
+    expect(lightColors.compareAccent, const Color(0xFF0284C7));
+
+    late LessonFeedbackColors darkColors;
+    late ColorScheme darkScheme;
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: buildAppTheme(Brightness.light),
+        darkTheme: buildAppTheme(Brightness.dark),
+        themeMode: ThemeMode.dark,
+        home: Builder(
+          builder: (ctx) {
+            darkColors = LessonFeedbackColors.of(ctx);
+            darkScheme = Theme.of(ctx).colorScheme;
+            return const SizedBox.shrink();
+          },
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(darkScheme.error, const Color(0xFFF87171));
+    expect(darkScheme.errorContainer, const Color(0xFF4C1D24));
+    expect(darkColors.success, const Color(0xFF34D399));
+    expect(darkColors.compareAccent, const Color(0xFF38BDF8));
   });
 }
 

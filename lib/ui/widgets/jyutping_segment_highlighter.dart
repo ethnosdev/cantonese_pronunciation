@@ -38,13 +38,16 @@ class JyutpingSegmentHighlighter extends StatelessWidget {
       color: highlightColor,
       fontWeight: FontWeight.w700,
     );
+    final mutedStyle = baseStyle?.color != null
+        ? baseStyle!.copyWith(color: baseStyle.color!.withValues(alpha: 0.56))
+        : baseStyle;
 
     return [
       for (var i = 0; i < segments.length; i++)
         if (segments[i].isNotEmpty)
           TextSpan(
             text: segments[i],
-            style: highlightIndices.contains(i) ? highlightStyle : baseStyle,
+            style: highlightIndices.contains(i) ? highlightStyle : mutedStyle,
           ),
     ];
   }
