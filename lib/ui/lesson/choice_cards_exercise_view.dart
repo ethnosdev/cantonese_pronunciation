@@ -390,9 +390,8 @@ class _ChoiceCardTile extends StatelessWidget {
               ? colors.error
               : (isAnswered ? colors.activeBorder : scheme.primary));
     final showStatusBadge = isTarget || isWrongGuess;
-    final hasAudio = option.syllableEntry != null;
-    final double rightInset = isGridTile ? 22 : 28;
-    final double leftInset = isGridTile ? 22 : 28;
+    final double rightInset = isGridTile ? 32 : 34;
+    final double leftInset = isGridTile ? 32 : 34;
 
     return Stack(
       fit: StackFit.passthrough,
@@ -431,27 +430,8 @@ class _ChoiceCardTile extends StatelessWidget {
                   ? Icon(
                       isTarget ? Icons.check_circle : Icons.cancel,
                       key: ValueKey('status_$isTarget'),
-                      size: 16,
+                      size: 24,
                       color: isTarget ? colors.success : colors.error,
-                    )
-                  : const SizedBox.shrink(),
-            ),
-          ),
-        ),
-        Positioned(
-          bottom: 6,
-          right: 6,
-          child: IgnorePointer(
-            child: AnimatedSwitcher(
-              duration: const Duration(milliseconds: 160),
-              child: isAnswered
-                  ? Icon(
-                      hasAudio ? Icons.volume_up : Icons.volume_off,
-                      key: ValueKey('audio_${hasAudio}_$isPlaying'),
-                      size: 16,
-                      color: isPlaying
-                          ? colors.activeBorder
-                          : scheme.onSurfaceVariant,
                     )
                   : const SizedBox.shrink(),
             ),

@@ -880,23 +880,50 @@ void main() {
     expect(tester.getSize(noneCardFinder), noneSizeBefore);
     expect(find.textContaining('∅'), findsNothing);
 
-    // 2) u6_l4 (Syllabic Nasals): unattested distractors show volume_off post-answer and ignore taps.
+    // 2) u6_l4 (Syllabic Nasals): no speaker badges on cards, unattested taps ignored, 24px check/X badges.
     final spec64 = Curriculum.lessonById('u6_l4_syllabic_nasals')!;
     final ctrl64 = await pumpLesson(tester, spec64);
     addTearDown(ctrl64.dispose);
     await tester.tap(find.text('Start Practice'));
     await tester.pumpAndSettle();
     expect(ctrl64.phase, SessionPhase.trial);
-    // Pre-answer: speaker icons are excluded from semantics / opacity 0.
-    expect(find.byIcon(Icons.volume_off).hitTestable(), findsNothing);
+    expect(
+      find.descendant(
+        of: find.byType(WrongAnswerShakeWrapper),
+        matching: find.byIcon(Icons.volume_off),
+      ),
+      findsNothing,
+    );
+    expect(
+      find.descendant(
+        of: find.byType(WrongAnswerShakeWrapper),
+        matching: find.byIcon(Icons.volume_up),
+      ),
+      findsNothing,
+    );
 
-    // Tap unattested 'hm' as wrong guess -> stays red with volume_off, header shows green target m4/ng4.
+    // Tap unattested 'hm' as wrong guess -> stays red with 24px corner badges and no speaker icons.
     await tester.tap(find.text('hm'));
     await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 20)));
     await tester.pumpAndSettle();
-    expect(find.byIcon(Icons.volume_off), findsNWidgets(2));
+    expect(
+      find.descendant(
+        of: find.byType(WrongAnswerShakeWrapper),
+        matching: find.byIcon(Icons.volume_off),
+      ),
+      findsNothing,
+    );
+    expect(
+      find.descendant(
+        of: find.byType(WrongAnswerShakeWrapper),
+        matching: find.byIcon(Icons.volume_up),
+      ),
+      findsNothing,
+    );
     expect(find.byIcon(Icons.cancel), findsOneWidget);
     expect(find.byIcon(Icons.check_circle), findsOneWidget); // card badge only; header has no icon
+    expect(tester.widget<Icon>(find.byIcon(Icons.cancel)).size, 24);
+    expect(tester.widget<Icon>(find.byIcon(Icons.check_circle)).size, 24);
 
     final playsBeforeDeadTap = audio.playedPaths.length;
     await tester.tap(find.text('hm'));
