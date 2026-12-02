@@ -13,11 +13,7 @@ import 'database_helper.dart';
 import 'syllable_repository.dart';
 
 /// Progress stages emitted during audio bundle extraction and import.
-enum BundleInstallStage {
-  loadingAsset,
-  extracting,
-  importing,
-}
+enum BundleInstallStage { loadingAsset, extracting, importing }
 
 typedef ExcludeBackupFn = Future<void> Function(String path);
 typedef FreeSpaceCheckFn = Future<int?> Function(Directory directory);
@@ -59,8 +55,9 @@ class AudioBundleRepository {
   static const String audioRepoUrl =
       'https://github.com/jyutnet/jyutnet-cantonese-syllables';
   static const String jyutnetUrl = 'https://jyut.net/';
-  static const String ccByUrl =
-      'https://creativecommons.org/licenses/by/4.0/';
+  static const String ccByUrl = 'https://creativecommons.org/licenses/by/4.0/';
+  static const String cc0Url =
+      'https://creativecommons.org/publicdomain/zero/1.0/';
 
   static const String _bundleDirName = 'audio_bundle';
   static const String _stagingDirName = 'audio_staging';
@@ -151,7 +148,9 @@ class AudioBundleRepository {
         limit: 1,
       );
       if (rows.isEmpty) return false;
-      final installedVersion = int.tryParse(rows.first['value'] as String? ?? '');
+      final installedVersion = int.tryParse(
+        rows.first['value'] as String? ?? '',
+      );
       if (installedVersion != expectedBundleVersion) {
         return false;
       }
@@ -314,10 +313,7 @@ class AudioBundleRepository {
           initialGroup < 0 ||
           initialGroup > 5 ||
           priority is! int ||
-          (priority != -1 &&
-              priority != 0 &&
-              priority != 1 &&
-              priority != 2)) {
+          (priority != -1 && priority != 0 && priority != 1 && priority != 2)) {
         throw FormatException('Invalid syllable field values for $syllable');
       }
 
