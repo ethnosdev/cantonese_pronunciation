@@ -11,10 +11,7 @@ import 'widgets/practice_step_keyboard.dart';
 
 /// 3-step (Initial -> Final -> Tone) Practice screen opened from the Home Drawer.
 class QuizScreen extends StatelessWidget {
-  const QuizScreen({
-    super.key,
-    required this.controller,
-  });
+  const QuizScreen({super.key, required this.controller});
 
   final QuizController controller;
 
@@ -29,7 +26,8 @@ class QuizScreen extends StatelessWidget {
                 controller.handleEnterKey,
             const SingleActivator(LogicalKeyboardKey.numpadEnter):
                 controller.handleEnterKey,
-            const SingleActivator(LogicalKeyboardKey.escape): controller.clearAll,
+            const SingleActivator(LogicalKeyboardKey.escape):
+                controller.clearAll,
           }
         : const <ShortcutActivator, VoidCallback>{};
 
@@ -124,9 +122,7 @@ class _QuizBody extends StatelessWidget {
             ),
           ),
         const SizedBox(height: 8),
-        Expanded(
-          child: _buildMainContent(settings),
-        ),
+        Expanded(child: _buildMainContent(settings)),
       ],
     );
   }
@@ -144,15 +140,12 @@ class _QuizBody extends StatelessWidget {
       );
     }
     if (controller.lastResult != null) {
-      return SingleChildScrollView(
-        child: FeedbackToneWheelPanel(
-          result: controller.lastResult!,
-          activeClipIndex: controller.activeFeedbackClipIndex,
-          onPlayTarget: controller.playTarget,
-          onPlayGuess: controller.playGuess,
-          onPlayToneEntry: controller.playEntry,
-          onNext: controller.nextTurn,
-        ),
+      return FeedbackToneWheelPanel(
+        result: controller.lastResult!,
+        activeClipIndex: controller.activeFeedbackClipIndex,
+        onPlayTarget: controller.playTarget,
+        onPlayGuess: controller.playGuess,
+        onNext: controller.nextTurn,
       );
     }
     return PracticeStepKeyboard(

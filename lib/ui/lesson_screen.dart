@@ -1,5 +1,3 @@
-import 'dart:math' as math;
-
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -186,9 +184,7 @@ class _LessonScreenState extends State<LessonScreen> {
                                     ctrl.phase == SessionPhase.trial ||
                                     ctrl.phase == SessionPhase.feedback)
                                   _LessonProgressStrip(controller: ctrl),
-                                Expanded(
-                                  child: _buildMainBody(context, ctrl),
-                                ),
+                                Expanded(child: _buildMainBody(context, ctrl)),
                               ],
                             ),
                     ),
@@ -230,9 +226,8 @@ class _LessonScreenState extends State<LessonScreen> {
                       spec.isCumulativeReview
                           ? spec.title
                           : 'Lesson ${spec.numberLabel} · ${spec.title}',
-                      style: Theme.of(sheetCtx).textTheme.titleMedium?.copyWith(
-                        fontWeight: FontWeight.bold,
-                      ),
+                      style: Theme.of(sheetCtx).textTheme.titleMedium
+                          ?.copyWith(fontWeight: FontWeight.bold),
                     ),
                   ),
                   IconButton(
@@ -251,9 +246,8 @@ class _LessonScreenState extends State<LessonScreen> {
                 const SizedBox(height: 12),
                 Text(
                   'Phonetics',
-                  style: Theme.of(sheetCtx).textTheme.titleSmall?.copyWith(
-                    fontWeight: FontWeight.bold,
-                  ),
+                  style: Theme.of(sheetCtx).textTheme.titleSmall
+                      ?.copyWith(fontWeight: FontWeight.bold),
                 ),
                 const SizedBox(height: 6),
                 Text(
@@ -268,10 +262,7 @@ class _LessonScreenState extends State<LessonScreen> {
     );
   }
 
-  Widget _buildMainBody(
-    BuildContext context,
-    LessonSessionController ctrl,
-  ) {
+  Widget _buildMainBody(BuildContext context, LessonSessionController ctrl) {
     switch (ctrl.phase) {
       case SessionPhase.hearAndCompare:
         return _HearAndCompareView(controller: ctrl);
@@ -326,45 +317,13 @@ class _LessonScreenState extends State<LessonScreen> {
               onNext: ctrl.advanceAfterFeedback,
             );
           case ExerciseFormat.slotAssembly:
-            if (ctrl.phase == SessionPhase.feedback &&
-                fb?.gradingResult != null) {
-              return SingleChildScrollView(
-                padding: const EdgeInsets.fromLTRB(12, 6, 12, 16),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    PracticeSlotsBar(
-                      draft: ctrl.draft,
-                      activeStep: null,
-                      result: fb!.gradingResult,
-                      lockedSteps: ctrl.lockedSteps,
-                      onSelectStep: (_) {},
-                    ),
-                    const SizedBox(height: 8),
-                    _FeedbackMotionWrapper(
-                      sequence: ctrl.feedbackSequence,
-                      isCorrect: fb.isCorrect,
-                      child: FeedbackToneWheelPanel(
-                        result: fb.gradingResult!,
-                        activeClipIndex: ctrl.activeFeedbackClipIndex,
-                        onPlayTarget: () =>
-                            ctrl.playComparisonClip(fb.target, 0),
-                        onPlayGuess: () {
-                          if (fb.guessedEntry != null) {
-                            ctrl.playComparisonClip(fb.guessedEntry!, 1);
-                          }
-                        },
-                        onPlayToneEntry: ctrl.playEntry,
-                        onNext: ctrl.advanceAfterFeedback,
-                      ),
-                    ),
-                  ],
-                ),
-              );
-            }
             return Padding(
               padding: const EdgeInsets.fromLTRB(12, 6, 12, 12),
-              child: _SlotAssemblyTrial(controller: ctrl, trial: trial),
+              child: _SlotAssemblyTrial(
+                controller: ctrl,
+                trial: trial,
+                feedback: fb,
+              ),
             );
           case ExerciseFormat.hearAndCompare:
             return _HearAndCompareView(controller: ctrl);
@@ -433,9 +392,7 @@ class _HearAndCompareView extends StatelessWidget {
                             ExpansionTile(
                               title: Text(
                                 'Phonetics',
-                                style: Theme.of(context)
-                                    .textTheme
-                                    .bodyMedium
+                                style: Theme.of(context).textTheme.bodyMedium
                                     ?.copyWith(
                                       fontWeight: FontWeight.w600,
                                       color: scheme.onSurfaceVariant,
@@ -471,15 +428,11 @@ class _HearAndCompareView extends StatelessWidget {
                   AudioErrorBanner(
                     message: controller.audioError!,
                     onRetry: () {
-                      final idx =
-                          (controller.activeIntroCardIndex ?? 0).clamp(
-                            0,
-                            cards.length - 1,
-                          );
-                      controller.playHearAndCompareCard(
-                        idx,
-                        cards[idx].entry,
+                      final idx = (controller.activeIntroCardIndex ?? 0).clamp(
+                        0,
+                        cards.length - 1,
                       );
+                      controller.playHearAndCompareCard(idx, cards[idx].entry);
                     },
                   ),
                   const SizedBox(height: 8),
@@ -559,16 +512,14 @@ class _HearCompareTile extends StatelessWidget {
                   children: [
                     Text(
                       item.label,
-                      style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                        fontWeight: FontWeight.bold,
-                      ),
+                      style: Theme.of(context).textTheme.titleSmall
+                          ?.copyWith(fontWeight: FontWeight.bold),
                     ),
                     const SizedBox(height: 2),
                     Text(
                       '${item.hint}  (${card.entry.syllable})',
-                      style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                        color: scheme.onSurfaceVariant,
-                      ),
+                      style: Theme.of(context).textTheme.bodySmall
+                          ?.copyWith(color: scheme.onSurfaceVariant),
                     ),
                   ],
                 ),
@@ -591,14 +542,22 @@ class _HearCompareTile extends StatelessWidget {
 }
 
 class _SlotAssemblyTrial extends StatelessWidget {
-  const _SlotAssemblyTrial({required this.controller, required this.trial});
+  const _SlotAssemblyTrial({
+    required this.controller,
+    required this.trial,
+    required this.feedback,
+  });
 
   final LessonSessionController controller;
   final LessonTrial trial;
+  final TrialFeedback? feedback;
 
   @override
   Widget build(BuildContext context) {
     final mask = trial.slotMask ?? const SlotMask();
+    final gradingResult = feedback?.gradingResult;
+    final isFeedback = gradingResult != null;
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -609,12 +568,21 @@ class _SlotAssemblyTrial extends StatelessWidget {
           ),
           const SizedBox(height: 6),
         ],
-        Text(
-          trial.promptText,
-          textAlign: TextAlign.center,
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-          style: Theme.of(context).textTheme.bodyMedium,
+        Visibility(
+          visible: !isFeedback,
+          maintainSize: true,
+          maintainAnimation: true,
+          maintainState: true,
+          child: ExcludeSemantics(
+            excluding: isFeedback,
+            child: Text(
+              trial.promptText,
+              textAlign: TextAlign.center,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: Theme.of(context).textTheme.bodyMedium,
+            ),
+          ),
         ),
         const SizedBox(height: 6),
         Row(
@@ -635,61 +603,44 @@ class _SlotAssemblyTrial extends StatelessWidget {
             Expanded(
               child: PracticeSlotsBar(
                 draft: controller.draft,
-                activeStep: controller.activeStep,
-                result: null,
+                activeStep: isFeedback ? null : controller.activeStep,
+                result: gradingResult,
                 lockedSteps: controller.lockedSteps,
-                onSelectStep: controller.setActiveStep,
+                onSelectStep: isFeedback ? (_) {} : controller.setActiveStep,
               ),
             ),
           ],
         ),
         const SizedBox(height: 8),
         Expanded(
-          child: PracticeStepKeyboard(
-            activeStep: controller.activeStep,
-            draft: controller.draft,
-            selectedEnding: controller.selectedEnding,
-            isGuided: mask.isGuided,
-            allowedStarts: controller.allowedStarts(),
-            allowedEndings: controller.allowedEndings(),
-            allowedTones: controller.allowedTones(),
-            onSelectStart: controller.selectStart,
-            onSelectEnding: controller.selectEnding,
-            onSelectTone: controller.selectToneAndSubmit,
-          ),
+          child: isFeedback
+              ? FeedbackToneWheelPanel(
+                  result: gradingResult,
+                  activeClipIndex: controller.activeFeedbackClipIndex,
+                  isAdvancing: controller.isAdvancing,
+                  onPlayTarget: () =>
+                      controller.playComparisonClip(feedback!.target, 0),
+                  onPlayGuess: () {
+                    if (feedback!.guessedEntry != null) {
+                      controller.playComparisonClip(feedback!.guessedEntry!, 1);
+                    }
+                  },
+                  onNext: controller.advanceAfterFeedback,
+                )
+              : PracticeStepKeyboard(
+                  activeStep: controller.activeStep,
+                  draft: controller.draft,
+                  selectedEnding: controller.selectedEnding,
+                  isGuided: mask.isGuided,
+                  allowedStarts: controller.allowedStarts(),
+                  allowedEndings: controller.allowedEndings(),
+                  allowedTones: controller.allowedTones(),
+                  onSelectStart: controller.selectStart,
+                  onSelectEnding: controller.selectEnding,
+                  onSelectTone: controller.selectToneAndSubmit,
+                ),
         ),
       ],
-    );
-  }
-}
-
-class _FeedbackMotionWrapper extends StatelessWidget {
-  const _FeedbackMotionWrapper({
-    required this.sequence,
-    required this.isCorrect,
-    required this.child,
-  });
-
-  final int sequence;
-  final bool isCorrect;
-  final Widget child;
-
-  @override
-  Widget build(BuildContext context) {
-    return TweenAnimationBuilder<double>(
-      key: ValueKey('fb_${sequence}_$isCorrect'),
-      tween: Tween(begin: 0.0, end: 1.0),
-      duration: Duration(milliseconds: isCorrect ? 160 : 180),
-      builder: (context, t, body) {
-        if (isCorrect) {
-          final scale = 0.97 + (0.03 * t);
-          return Transform.scale(scale: scale, child: body);
-        }
-        // +/-4 px horizontal shake on miss.
-        final dx = math.sin(t * math.pi * 4) * 4.0 * (1.0 - t);
-        return Transform.translate(offset: Offset(dx, 0), child: body);
-      },
-      child: child,
     );
   }
 }
@@ -728,9 +679,8 @@ class _SummaryView extends StatelessWidget {
               Text(
                 'Daily Review Complete',
                 textAlign: TextAlign.center,
-                style: Theme.of(context).textTheme.headlineSmall?.copyWith(
-                  fontWeight: FontWeight.bold,
-                ),
+                style: Theme.of(context).textTheme.headlineSmall
+                    ?.copyWith(fontWeight: FontWeight.bold),
               ),
               const SizedBox(height: 6),
               Text(
@@ -785,16 +735,19 @@ class _SummaryView extends StatelessWidget {
     final nextLesson = outcome.unlockedNextLessonId != null
         ? Curriculum.lessonById(outcome.unlockedNextLessonId!)
         : null;
-    final nextTitle = nextLesson == null
-        ? null
-        : (nextLesson.isCumulativeReview
-              ? nextLesson.title
-              : '${nextLesson.numberLabel} ${nextLesson.title}');
     final nextButtonLabel = nextLesson == null
         ? null
         : (nextLesson.isCumulativeReview
               ? 'Next: ${nextLesson.title}'
               : 'Next: Lesson ${nextLesson.numberLabel}');
+    final headingText = outcome.passed
+        ? (isReview ? 'Review Complete' : 'Lesson Complete')
+        : (pct >= 60 ? 'Almost There' : 'Keep Practicing');
+    final subtitleText = outcome.passed
+        ? (nextLesson == null
+              ? 'You completed the entire 7-unit course.'
+              : null)
+        : 'You need to reach 80% to unlock the next lesson.';
 
     return Card(
       child: Padding(
@@ -809,33 +762,26 @@ class _SummaryView extends StatelessWidget {
             ),
             const SizedBox(height: 10),
             Text(
-              outcome.passed
-                  ? (isReview ? 'Review Complete' : 'Lesson Complete')
-                  : 'Almost There',
+              headingText,
               textAlign: TextAlign.center,
-              style: Theme.of(context).textTheme.headlineSmall?.copyWith(
-                fontWeight: FontWeight.bold,
-              ),
+              style: Theme.of(context).textTheme.headlineSmall
+                  ?.copyWith(fontWeight: FontWeight.bold),
             ),
             const SizedBox(height: 6),
             Text(
-              'First-attempt accuracy: $pct% '
-              '(${outcome.coreCorrect}/${outcome.coreTotal})',
+              '$pct% (${outcome.coreCorrect}/${outcome.coreTotal})',
               textAlign: TextAlign.center,
               style: Theme.of(context).textTheme.titleMedium,
             ),
-            const SizedBox(height: 6),
-            Text(
-              outcome.passed
-                  ? (nextTitle != null
-                        ? 'Next unlocked: $nextTitle'
-                        : 'You completed the entire 7-unit course.')
-                  : 'Reach 80% on first attempts to unlock the next lesson.',
-              textAlign: TextAlign.center,
-              style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                color: scheme.onSurfaceVariant,
+            if (subtitleText != null) ...[
+              const SizedBox(height: 6),
+              Text(
+                subtitleText,
+                textAlign: TextAlign.center,
+                style: Theme.of(context).textTheme.bodyMedium
+                    ?.copyWith(color: scheme.onSurfaceVariant),
               ),
-            ),
+            ],
             const SizedBox(height: 18),
             if (nextButtonLabel != null && onOpenNextLesson != null) ...[
               FilledButton(

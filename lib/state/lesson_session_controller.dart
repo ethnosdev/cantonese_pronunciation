@@ -772,7 +772,14 @@ class LessonSessionController extends ChangeNotifier {
             },
           );
         } else {
-          final paths = await _resolveComparisonPaths(fb);
+          final guessEntry = fb.guessedEntry;
+          final hasGuessClip =
+              guessEntry != null && guessEntry.path != fb.target.path;
+          final paths = <String>[
+            if (hasGuessClip)
+              await _bundleRepo.resolveAudioFilePath(guessEntry.path),
+            await _bundleRepo.resolveAudioFilePath(fb.target.path),
+          ];
           if (_disposed || myToken != _playbackToken) return;
           await audioService.playSequence(
             paths,
@@ -780,7 +787,7 @@ class LessonSessionController extends ChangeNotifier {
             gap: gap,
             onClipStart: (idx) {
               if (_disposed || myToken != _playbackToken) return;
-              _activeFeedbackClipIndex = idx;
+              _activeFeedbackClipIndex = (hasGuessClip && idx == 0) ? 1 : 0;
               notifyListeners();
             },
             onClipEnd: (_) {
@@ -825,16 +832,6 @@ class LessonSessionController extends ChangeNotifier {
         }
       }
     }
-  }
-
-  Future<List<String>> _resolveComparisonPaths(TrialFeedback fb) async {
-    final targetPath = await _bundleRepo.resolveAudioFilePath(fb.target.path);
-    final guessEntry = fb.guessedEntry;
-    return [
-      targetPath,
-      if (guessEntry != null && guessEntry.path != fb.target.path)
-        await _bundleRepo.resolveAudioFilePath(guessEntry.path),
-    ];
   }
 
   Future<void> _commitCompletion(LessonSession s) async {

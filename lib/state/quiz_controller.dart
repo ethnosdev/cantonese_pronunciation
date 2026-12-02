@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 
 import '../audio/audio_playback_service.dart';
@@ -45,6 +47,7 @@ class QuizController extends ChangeNotifier {
   String? _audioError;
   int? _activeFeedbackClipIndex;
   int _playbackToken = 0;
+  bool _disposed = false;
 
   AppSettings get settings => _settings;
   List<SyllableEntry> get activePool => _activePool;
@@ -111,6 +114,7 @@ class QuizController extends ChangeNotifier {
     _allCatalog = await _syllableRepo.loadAll();
     _catalogByKey = {for (final e in _allCatalog) e.key: e};
     _cachedStats = await _statsRepo.loadAllStats();
+    if (_disposed) return;
     await _reloadPoolAndStartTurn(playAudio: true);
   }
 
@@ -120,6 +124,7 @@ class QuizController extends ChangeNotifier {
         updated.focusFilter != _settings.focusFilter;
     _settings = updated;
     await _statsRepo.saveSettings(updated);
+    if (_disposed) return;
     if (poolChanged) {
       await _reloadPoolAndStartTurn(playAudio: true);
     } else {
@@ -201,26 +206,35 @@ class QuizController extends ChangeNotifier {
     final target = _currentTarget;
     if (!canSubmit || target == null) return;
 
+    final myToken = ++_playbackToken;
     final result = SyllableGrader.grade(
       target: target,
       draft: _draft,
       filter: _settings.focusFilter,
       lookupEntry: (key) => _catalogByKey[key],
-      lookupToneFamily: (i, n, c) => _allCatalog
-          .where((e) => e.initial == i && e.nucleus == n && e.coda == c)
-          .toList()
-        ..sort((a, b) => a.tone.compareTo(b.tone)),
+      lookupToneFamily: (i, n, c) =>
+          _allCatalog
+              .where((e) => e.initial == i && e.nucleus == n && e.coda == c)
+              .toList()
+            ..sort((a, b) => a.tone.compareTo(b.tone)),
     );
 
     _lastResult = result;
+    _activeFeedbackClipIndex = null;
+    _audioError = null;
     notifyListeners();
 
+    unawaited(_playFeedbackAudio(result, myToken));
+
     await _statsRepo.recordAttempt(result);
+    if (_disposed) return;
     _cachedStats = await _statsRepo.loadAllStats();
   }
 
   Future<void> nextTurn() async {
+    _playbackToken++;
     await audioService.clearTurnSources();
+    if (_disposed) return;
     _startTurn(playAudio: true);
   }
 
@@ -257,6 +271,7 @@ class QuizController extends ChangeNotifier {
     notifyListeners();
 
     final tierPool = await _syllableRepo.loadPool(_settings.tier);
+    if (_disposed) return;
     _constraintEngine = GuidedConstraintEngine(tierPool);
 
     if (_settings.focusFilter is AllFilter ||
@@ -268,6 +283,7 @@ class QuizController extends ChangeNotifier {
 
     _isLoading = false;
     await audioService.clearTurnSources();
+    if (_disposed) return;
     _startTurn(playAudio: playAudio);
   }
 
@@ -310,29 +326,81 @@ class QuizController extends ChangeNotifier {
     }
   }
 
-  Future<void> _playComparisonClip(SyllableEntry entry, int clipIndex) async {
-    final myToken = ++_playbackToken;
+  Future<void> _playFeedbackAudio(GradingResult result, int myToken) async {
+    if (result.isAllCorrect) {
+      await audioService.stop();
+      return;
+    }
     try {
-      _audioError = null;
-      final fullPath = await _bundleRepo.resolveAudioFilePath(entry.path);
+      const delay = Duration(milliseconds: 300);
+      const gap = Duration(milliseconds: 450);
+      final guessEntry = result.guessedEntry;
+      final hasGuessClip =
+          guessEntry != null && guessEntry.path != result.target.path;
+      final paths = <String>[
+        if (hasGuessClip)
+          await _bundleRepo.resolveAudioFilePath(guessEntry.path),
+        await _bundleRepo.resolveAudioFilePath(result.target.path),
+      ];
+      if (_disposed || myToken != _playbackToken) return;
       await audioService.playSequence(
-        [fullPath],
-        onClipStart: (_) {
-          if (myToken != _playbackToken) return;
-          _activeFeedbackClipIndex = clipIndex;
+        paths,
+        initialDelay: delay,
+        gap: gap,
+        onClipStart: (idx) {
+          if (_disposed || myToken != _playbackToken) return;
+          _activeFeedbackClipIndex = (hasGuessClip && idx == 0) ? 1 : 0;
           notifyListeners();
         },
         onClipEnd: (_) {
-          if (myToken != _playbackToken) return;
+          if (_disposed || myToken != _playbackToken) return;
           _activeFeedbackClipIndex = null;
           notifyListeners();
         },
       );
     } catch (e) {
-      _audioError = e.toString();
-      notifyListeners();
+      if (!_disposed && myToken == _playbackToken) {
+        _audioError = e.toString();
+        notifyListeners();
+      }
     } finally {
-      if (myToken == _playbackToken && _activeFeedbackClipIndex != null) {
+      if (!_disposed &&
+          myToken == _playbackToken &&
+          _activeFeedbackClipIndex != null) {
+        _activeFeedbackClipIndex = null;
+        notifyListeners();
+      }
+    }
+  }
+
+  Future<void> _playComparisonClip(SyllableEntry entry, int clipIndex) async {
+    final myToken = ++_playbackToken;
+    try {
+      _audioError = null;
+      final fullPath = await _bundleRepo.resolveAudioFilePath(entry.path);
+      if (_disposed || myToken != _playbackToken) return;
+      await audioService.playSequence(
+        [fullPath],
+        onClipStart: (_) {
+          if (_disposed || myToken != _playbackToken) return;
+          _activeFeedbackClipIndex = clipIndex;
+          notifyListeners();
+        },
+        onClipEnd: (_) {
+          if (_disposed || myToken != _playbackToken) return;
+          _activeFeedbackClipIndex = null;
+          notifyListeners();
+        },
+      );
+    } catch (e) {
+      if (!_disposed && myToken == _playbackToken) {
+        _audioError = e.toString();
+        notifyListeners();
+      }
+    } finally {
+      if (!_disposed &&
+          myToken == _playbackToken &&
+          _activeFeedbackClipIndex != null) {
         _activeFeedbackClipIndex = null;
         notifyListeners();
       }
@@ -340,7 +408,7 @@ class QuizController extends ChangeNotifier {
   }
 
   Future<void> _playEntry(SyllableEntry entry) async {
-    _playbackToken++;
+    final myToken = ++_playbackToken;
     if (_activeFeedbackClipIndex != null) {
       _activeFeedbackClipIndex = null;
       notifyListeners();
@@ -348,10 +416,21 @@ class QuizController extends ChangeNotifier {
     try {
       _audioError = null;
       final fullPath = await _bundleRepo.resolveAudioFilePath(entry.path);
+      if (_disposed || myToken != _playbackToken) return;
       await audioService.playFile(fullPath);
     } catch (e) {
-      _audioError = e.toString();
-      notifyListeners();
+      if (!_disposed && myToken == _playbackToken) {
+        _audioError = e.toString();
+        notifyListeners();
+      }
     }
+  }
+
+  @override
+  void dispose() {
+    _disposed = true;
+    _playbackToken++;
+    unawaited(audioService.stop());
+    super.dispose();
   }
 }

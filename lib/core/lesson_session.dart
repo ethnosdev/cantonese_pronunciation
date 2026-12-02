@@ -22,7 +22,8 @@ class LessonSession {
        _catalogByKey = Map.of(catalogByKey),
        _toneFamiliesByBase = Map.of(toneFamiliesByBase),
        _reviewItemsBySkillId = Map.of(reviewItemsBySkillId),
-       _initialCoreCount = isDailyReview ? 0 : gradedQueue.length {
+       _initialCoreCount = isDailyReview ? 0 : gradedQueue.length,
+       _initialGradedCount = gradedQueue.length {
     if (hearAndCompareCards.isNotEmpty) {
       _phase = SessionPhase.hearAndCompare;
     } else if (warmupTrials.isNotEmpty) {
@@ -47,6 +48,7 @@ class LessonSession {
   final ReviewScheduler scheduler;
   final Map<String, ReviewItem> _reviewItemsBySkillId;
   final int _initialCoreCount;
+  final int _initialGradedCount;
 
   final List<GradingResult> _pendingStats = [];
   final Map<String, bool> _reviewFirstAttemptPassed = {};
@@ -55,10 +57,10 @@ class LessonSession {
   late SessionPhase _phase;
   int _warmupIndex = 0;
   int _gradedIndex = 0;
+  int _completedNewGradedCount = 0;
   int _retryCounter = 0;
   int _coreFirstAttemptCorrect = 0;
   int _submittedGradedCount = 0;
-  double _maxProgressFraction = 0.0;
   TrialFeedback? _currentFeedback;
   SessionOutcome? _outcome;
 
@@ -90,21 +92,17 @@ class LessonSession {
     return null;
   }
 
-  double _rawProgressFraction() {
-    final total = warmupTrials.length + _gradedQueue.length;
-    if (total == 0) return 1.0;
-    if (_phase == SessionPhase.summary) return 1.0;
+  /// Fractional progress `(0.0..1.0)` across new questions only (warmups + initial graded queue).
+  ///
+  /// Retries re-queued after a miss do not change progress.
+  double get progressFraction {
+    final total = warmupTrials.length + _initialGradedCount;
+    if (total == 0 || _phase == SessionPhase.summary) return 1.0;
     final done = _phase == SessionPhase.hearAndCompare
         ? 0
-        : _warmupIndex + _gradedIndex;
+        : _warmupIndex + _completedNewGradedCount;
     return (done / total).clamp(0.0, 1.0);
   }
-
-  /// Fractional progress `(0.0..1.0)` across active steps (warmups + graded queue).
-  ///
-  /// Clamped monotonically so adding a retry on a miss never pulls the bar
-  /// backward.
-  double get progressFraction => max(_maxProgressFraction, _rawProgressFraction());
 
   /// Starts a curriculum lesson (1.1–7.4) or cumulative unit review.
   factory LessonSession.startLesson(
@@ -263,7 +261,6 @@ class LessonSession {
     } else {
       _finishSession();
     }
-    _maxProgressFraction = progressFraction;
   }
 
   /// Submits `Same` or `Different` for the current ungraded warmup trial.
@@ -329,7 +326,8 @@ class LessonSession {
       isCorrect: isCorrect,
       target: trial.target,
       promptText: trial.promptText,
-      showToneContours: trial.differentProperty == ComponentType.tone ||
+      showToneContours:
+          trial.differentProperty == ComponentType.tone ||
           spec?.targetComponent == ComponentType.tone,
       selectedChoice: choice,
       expectedChoice: expectedOption,
@@ -390,17 +388,19 @@ class LessonSession {
       } else {
         _finishSession();
       }
-      _maxProgressFraction = progressFraction;
       return;
     }
 
+    if (_gradedIndex < _gradedQueue.length &&
+        !_gradedQueue[_gradedIndex].isRetry) {
+      _completedNewGradedCount++;
+    }
     _gradedIndex++;
     if (_gradedIndex < _gradedQueue.length) {
       _phase = SessionPhase.trial;
     } else {
       _finishSession();
     }
-    _maxProgressFraction = progressFraction;
   }
 
   /// Returns updated [ReviewItem] records computed from Daily Review outcomes.
@@ -546,8 +546,7 @@ class LessonSession {
       return const [];
     }
     final prop = warmup.differentProperty ?? ComponentType.tone;
-    final prompt =
-        warmup.sameDifferentPrompt ?? 'Same ${prop.promptLabel}?';
+    final prompt = warmup.sameDifferentPrompt ?? 'Same ${prop.promptLabel}?';
     final flags = <bool>[
       for (var i = 0; i < warmup.sameDifferentCount; i++) i.isEven,
     ]..shuffle(rng);
