@@ -258,8 +258,9 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      // SafeArea is present, no description text, and '-' replaces '∅'.
+      // SafeArea is present, no description text, full width without 520dp cap, and '-' replaces '∅'.
       expect(find.byType(SafeArea), findsAtLeastNWidgets(1));
+      expect(tester.getSize(find.byType(ListView).last).width, 800.0);
       expect(find.textContaining('∅'), findsNothing);
       expect(find.textContaining('Tap any syllable'), findsNothing);
       expect(find.text('-'), findsOneWidget);

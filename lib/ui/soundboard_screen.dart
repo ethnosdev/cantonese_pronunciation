@@ -204,94 +204,88 @@ class _SoundboardScreenState extends State<SoundboardScreen> {
         ],
       ),
       body: SafeArea(
-        child: Center(
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 520),
-            child: _loading
-                ? const Center(child: CircularProgressIndicator())
-                : Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      AnimatedSize(
-                        duration: const Duration(milliseconds: 180),
-                        curve: Curves.easeOut,
-                        child: _comparisonChips.isEmpty
-                            ? const SizedBox.shrink()
-                            : _ComparisonChipsBar(
-                                chips: _comparisonChips,
-                                activeSyllable: _activeComparisonSyllable,
-                                scrollController: _comparisonScrollController,
-                                chipKeys: _chipKeys,
-                                onTapChip: _onTapComparisonChip,
-                                onReorder: _onReorderChips,
-                                onDismissChip: _dismissComparisonChip,
-                              ),
-                      ),
-                      _FinalsSelectorBar(
-                        finals: _finals,
-                        selectedFinal: _selectedFinal,
-                        onSelectFinal: (f) =>
-                            setState(() => _selectedFinal = f),
-                      ),
-                      Expanded(
-                        child: ListView.builder(
-                          padding: const EdgeInsets.fromLTRB(12, 6, 12, 12),
-                          itemCount: initials.length,
-                          itemBuilder: (context, index) {
-                            final ini = initials[index];
-                            final toneMap = byInitial[ini]!;
-                            return Padding(
-                              padding: const EdgeInsets.only(bottom: 4),
-                              child: Row(
-                                children: [
-                                  SizedBox(
-                                    width: 36,
-                                    child: FittedBox(
-                                      fit: BoxFit.scaleDown,
-                                      alignment: Alignment.centerLeft,
-                                      child: Text(
-                                        ini.isEmpty ? '-' : ini,
-                                        semanticsLabel: ini.isEmpty
-                                            ? 'No initial'
-                                            : null,
-                                        style: const TextStyle(
-                                          fontWeight: FontWeight.bold,
-                                        ),
-                                      ),
+        child: _loading
+            ? const Center(child: CircularProgressIndicator())
+            : Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  AnimatedSize(
+                    duration: const Duration(milliseconds: 180),
+                    curve: Curves.easeOut,
+                    child: _comparisonChips.isEmpty
+                        ? const SizedBox.shrink()
+                        : _ComparisonChipsBar(
+                            chips: _comparisonChips,
+                            activeSyllable: _activeComparisonSyllable,
+                            scrollController: _comparisonScrollController,
+                            chipKeys: _chipKeys,
+                            onTapChip: _onTapComparisonChip,
+                            onReorder: _onReorderChips,
+                            onDismissChip: _dismissComparisonChip,
+                          ),
+                  ),
+                  _FinalsSelectorBar(
+                    finals: _finals,
+                    selectedFinal: _selectedFinal,
+                    onSelectFinal: (f) => setState(() => _selectedFinal = f),
+                  ),
+                  Expanded(
+                    child: ListView.builder(
+                      padding: const EdgeInsets.fromLTRB(12, 6, 12, 12),
+                      itemCount: initials.length,
+                      itemBuilder: (context, index) {
+                        final ini = initials[index];
+                        final toneMap = byInitial[ini]!;
+                        return Padding(
+                          padding: const EdgeInsets.only(bottom: 4),
+                          child: Row(
+                            children: [
+                              SizedBox(
+                                width: 36,
+                                child: FittedBox(
+                                  fit: BoxFit.scaleDown,
+                                  alignment: Alignment.centerLeft,
+                                  child: Text(
+                                    ini.isEmpty ? '-' : ini,
+                                    semanticsLabel: ini.isEmpty
+                                        ? 'No initial'
+                                        : null,
+                                    style: const TextStyle(
+                                      fontWeight: FontWeight.bold,
                                     ),
                                   ),
-                                  for (var t = 1; t <= 6; t++) ...[
-                                    if (t > 1) const SizedBox(width: 4),
-                                    Expanded(
-                                      child: OutlinedButton(
-                                        onPressed: toneMap[t] != null
-                                            ? () => _onTapGridEntry(toneMap[t]!)
-                                            : null,
-                                        style: OutlinedButton.styleFrom(
-                                          padding: const EdgeInsets.symmetric(
-                                            vertical: 6,
-                                          ),
-                                          minimumSize: const Size(0, 32),
-                                          tapTargetSize:
-                                              MaterialTapTargetSize.shrinkWrap,
-                                        ),
-                                        child: Text(
-                                          '$t',
-                                          style: const TextStyle(fontSize: 12),
-                                        ),
-                                      ),
-                                    ),
-                                  ],
-                                ],
+                                ),
                               ),
-                            );
-                          },
-                        ),
-                      ),
-                    ],
+                              for (var t = 1; t <= 6; t++) ...[
+                                if (t > 1) const SizedBox(width: 4),
+                                Expanded(
+                                  child: OutlinedButton(
+                                    onPressed: toneMap[t] != null
+                                        ? () => _onTapGridEntry(toneMap[t]!)
+                                        : null,
+                                    style: OutlinedButton.styleFrom(
+                                      padding: const EdgeInsets.symmetric(
+                                        vertical: 6,
+                                      ),
+                                      minimumSize: const Size(0, 32),
+                                      tapTargetSize:
+                                          MaterialTapTargetSize.shrinkWrap,
+                                    ),
+                                    child: Text(
+                                      '$t',
+                                      style: const TextStyle(fontSize: 12),
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ],
+                          ),
+                        );
+                      },
+                    ),
                   ),
-          ),
-        ),
+                ],
+              ),
       ),
     );
   }
