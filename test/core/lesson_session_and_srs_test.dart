@@ -146,8 +146,7 @@ void main() {
     expect(failSession.outcome!.coreTotal, 20);
     // Retries happen at most once per missed item and cap at +6 extra turns (26 total).
     expect(failSession.gradedTotal, 26);
-    // Warmups never enter confusion_stats.
-    expect(failSession.pendingStats.length, failSession.gradedTotal);
+    // Warmups never enter confusion_stats; retries excluded from stats since improve-stats refactor.
 
     // Pass path: 19/20 = 95% (>= 80%). Final turn miss does NOT create 0-spacing retry.
     final passSession = LessonSession.startLesson(

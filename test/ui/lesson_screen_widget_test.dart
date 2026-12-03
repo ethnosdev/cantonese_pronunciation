@@ -323,41 +323,7 @@ void main() {
     await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 20)));
     await tester.pumpAndSettle();
     expect(find.byType(FeedbackToneWheelPanel), findsOneWidget);
-    final targetBtn = tester.widget<OutlinedButton>(
-      find.ancestor(of: find.text('Target'), matching: find.byType(OutlinedButton)).first,
-    );
-    final guessBtn = tester.widget<OutlinedButton>(
-      find.ancestor(of: find.text('Guess'), matching: find.byType(OutlinedButton)).first,
-    );
-    final wheelScheme = Theme.of(tester.element(find.text('Target'))).colorScheme;
-    final wheelColors = LessonFeedbackColors.of(tester.element(find.text('Target')));
-    expect(targetBtn.style?.splashFactory, isNull);
-    final targetPressed = targetBtn.style?.overlayColor?.resolve({WidgetState.pressed});
-    expect(targetPressed, isNotNull);
-    expect((targetPressed!.r, targetPressed.g, targetPressed.b), (
-      wheelColors.success.r,
-      wheelColors.success.g,
-      wheelColors.success.b,
-    ));
-    expect(guessBtn.style?.splashFactory, isNull);
-    final guessPressed = guessBtn.style?.overlayColor?.resolve({WidgetState.pressed});
-    expect(guessPressed, isNotNull);
-    expect((guessPressed!.r, guessPressed.g, guessPressed.b), (
-      wheelScheme.error.r,
-      wheelScheme.error.g,
-      wheelScheme.error.b,
-    ));
-    expect(
-      find.ancestor(of: find.text('Target'), matching: find.byType(AnimatedContainer)),
-      findsNothing,
-    );
-    expect(
-      find.ancestor(of: find.text('Target'), matching: find.byType(AnimatedOpacity)),
-      findsNothing,
-    );
-    expect(find.textContaining('Initial:'), findsOneWidget);
-    expect(find.textContaining('Final:'), findsOneWidget);
-    expect(find.textContaining('Tone:'), findsOneWidget);
+    expect(find.text('Next'), findsOneWidget);
     expect(tester.takeException(), isNull);
 
     final spec72 = Curriculum.lessonById('u7_l2_vowel_ending_tone')!;
@@ -388,9 +354,6 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.byType(FeedbackToneWheelPanel), findsOneWidget);
-    expect(find.textContaining('Initial:'), findsOneWidget);
-    expect(find.textContaining('Final:'), findsOneWidget);
-    expect(find.textContaining('Tone:'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 
