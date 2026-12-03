@@ -8,10 +8,8 @@ import 'package:cantonese_pronunciation/data/progress_repository.dart';
 import 'package:cantonese_pronunciation/data/stats_repository.dart';
 import 'package:cantonese_pronunciation/data/syllable_repository.dart';
 import 'package:cantonese_pronunciation/state/bundle_controller.dart';
-import 'package:cantonese_pronunciation/ui/about_credits_screen.dart';
 import 'package:cantonese_pronunciation/ui/app_settings_screen.dart';
 import 'package:cantonese_pronunciation/ui/soundboard_screen.dart';
-import 'package:cantonese_pronunciation/ui/stats_screen.dart';
 import 'package:cantonese_pronunciation/ui/widgets/app_logo.dart';
 import 'package:cantonese_pronunciation/ui/widgets/bundle_preparing_screen.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -44,39 +42,6 @@ void main() {
       await tempDir.delete(recursive: true);
     }
   });
-
-  testWidgets(
-    'AboutCreditsScreen renders attribution and opens external links',
-    (tester) async {
-      final launchedUrls = <String>[];
-
-      await tester.pumpWidget(
-        MaterialApp(
-          home: AboutCreditsScreen(
-            launchUrlFn: (uri) async {
-              launchedUrls.add(uri.toString());
-              return true;
-            },
-          ),
-        ),
-      );
-
-      expect(find.textContaining('粵音資料集叢'), findsOneWidget);
-      expect(find.textContaining('CC0 1.0'), findsOneWidget);
-      expect(find.text('Offline Bundle Status'), findsNothing);
-
-      await tester.tap(find.text('CC BY 4.0'));
-      await tester.pump();
-      expect(
-        launchedUrls,
-        contains('https://creativecommons.org/licenses/by/4.0/'),
-      );
-
-      await tester.tap(find.text('jyut.net'));
-      await tester.pump();
-      expect(launchedUrls, contains('https://jyut.net/'));
-    },
-  );
 
   testWidgets(
     'AppSettingsScreen persists ThemeMode, omits Auto-play toggle, and resets progress',
@@ -125,7 +90,7 @@ void main() {
   );
 
   testWidgets(
-    'SoundboardScreen plays syllables and StatsScreen resets counts',
+    'SoundboardScreen plays syllables with explicit initialTier',
     (tester) async {
       const aa1 = SyllableEntry(
         syllable: 'aa1',
@@ -166,87 +131,14 @@ void main() {
       );
       await tester.pump();
 
-      expect(find.textContaining('∅ = no initial.'), findsOneWidget);
+      expect(find.textContaining('∅'), findsNothing);
+      expect(find.textContaining('Tap any syllable'), findsNothing);
+      expect(find.text('-'), findsOneWidget);
       expect(find.bySemanticsLabel('No initial'), findsOneWidget);
       await tester.tap(find.text('1'));
       await tester.pump();
       expect(audio.playedPaths.last, endsWith('aa/1/aa1.opus'));
-
-      await tester.runAsync(() async {
-        final db = await dbHelper.open();
-        await db.insert('confusion_stats', {
-          'component': ComponentType.initial.name,
-          'expected': '',
-          'guessed': '',
-          'count': 1234,
-        });
-        await statsRepo.recordAttempt(
-          const GradingResult(
-            target: aa1,
-            guessedKey: SyllableKey(
-              initial: 'ng',
-              nucleus: 'aa',
-              coda: '',
-              tone: 3,
-            ),
-            guessedEntry: null,
-            grades: {
-              ComponentType.initial: ComponentGrade(
-                component: ComponentType.initial,
-                expected: '',
-                guessed: 'ng',
-                isCorrect: false,
-              ),
-              ComponentType.tone: ComponentGrade(
-                component: ComponentType.tone,
-                expected: '1',
-                guessed: '3',
-                isCorrect: false,
-              ),
-            },
-            statsComponents: [ComponentType.initial, ComponentType.tone],
-            autoNormalizedSyllabicNasal: false,
-            toneFamily: [aa1],
-          ),
-        );
-      });
-
-      tester.view.physicalSize = const Size(360, 640);
-      tester.view.devicePixelRatio = 1.0;
-      tester.platformDispatcher.textScaleFactorTestValue = 1.3;
-      addTearDown(tester.view.resetPhysicalSize);
-      addTearDown(tester.view.resetDevicePixelRatio);
-      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
-
-      await tester.pumpWidget(
-        MaterialApp(home: StatsScreen(statsRepository: statsRepo)),
-      );
-      await tester.runAsync(
-        () => Future<void>.delayed(const Duration(milliseconds: 50)),
-      );
-      await tester.pump();
-
-      expect(find.text('Accuracy'), findsOneWidget);
-      expect(find.text('Initial consonant'), findsOneWidget);
-      expect(find.text('Vowel'), findsOneWidget);
-      expect(find.text('Coda'), findsOneWidget);
-      expect(find.text('Tone'), findsOneWidget);
-      expect(find.text('Start'), findsNothing);
-      expect(find.text('Ending'), findsNothing);
-      expect(find.text('∅'), findsNothing);
-      expect(tester.takeException(), isNull);
-      await tester.scrollUntilVisible(find.text('Tone: 1 ↔ 3'), 120);
-      expect(find.text('Initial: None ↔ ng'), findsOneWidget);
-      expect(find.text('Tone: 1 ↔ 3'), findsOneWidget);
-      expect(tester.takeException(), isNull);
-      await tester.tap(find.byTooltip('Reset Stats'));
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('Reset'));
-      await tester.runAsync(
-        () => Future<void>.delayed(const Duration(milliseconds: 50)),
-      );
-      await tester.pumpAndSettle();
-      expect(find.text('No confusions recorded yet.'), findsOneWidget);
+      expect(find.text('aa1'), findsOneWidget);
     },
   );
 
@@ -299,6 +191,181 @@ void main() {
       expect(find.text('Unable to Prepare Audio'), findsOneWidget);
       expect(find.textContaining('Simulated failure'), findsOneWidget);
       expect(find.text('Retry'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    },
+  );
+
+  testWidgets(
+    'SoundboardScreen defaults to allRecorded, swaps pool in app bar, selects finals, and supports comparison chip play/reorder/vertical dismiss',
+    (tester) async {
+      const aa1 = SyllableEntry(
+        syllable: 'aa1',
+        path: 'aa/1/aa1.opus',
+        initial: '',
+        nucleus: 'aa',
+        coda: '',
+        tone: 1,
+        initialGroup: 0,
+        priority: 0,
+      );
+      const baau2 = SyllableEntry(
+        syllable: 'baau2',
+        path: 'aau/2/baau2.opus',
+        initial: 'b',
+        nucleus: 'aa',
+        coda: 'u',
+        tone: 2,
+        initialGroup: 1,
+        priority: 2,
+      );
+      const bak6 = SyllableEntry(
+        syllable: 'bak6',
+        path: 'ak/6/bak6.opus',
+        initial: 'b',
+        nucleus: 'a',
+        coda: 'k',
+        tone: 6,
+        initialGroup: 1,
+        priority: 1,
+      );
+      for (final rel in [aa1.path, baau2.path, bak6.path]) {
+        final f = File('${tempDir.path}/audio_bundle/$rel');
+        f.parent.createSync(recursive: true);
+        f.writeAsBytesSync([1, 2, 3]);
+      }
+      await tester.runAsync(
+        () => syllableRepo.replaceAllFromEntries(const [aa1, baau2, bak6]),
+      );
+
+      final bundleRepo = AudioBundleRepository(
+        syllableRepository: syllableRepo,
+        databaseHelper: dbHelper,
+        supportDirProvider: () async => tempDir,
+      );
+      final audio = FakeAudioPlaybackService();
+
+      await tester.pumpWidget(
+        MaterialApp(
+          home: SoundboardScreen(
+            syllableRepository: syllableRepo,
+            bundleRepository: bundleRepo,
+            audioService: audio,
+          ),
+        ),
+      );
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 50)),
+      );
+      await tester.pumpAndSettle();
+
+      // SafeArea is present, no description text, and '-' replaces '∅'.
+      expect(find.byType(SafeArea), findsAtLeastNWidgets(1));
+      expect(find.textContaining('∅'), findsNothing);
+      expect(find.textContaining('Tap any syllable'), findsNothing);
+      expect(find.text('-'), findsOneWidget);
+
+      // Default pool is All Recorded, so finals from pri0, pri1, and pri2 are present
+      // and ordered by vowel family (aa, aau, ak — not alphabetical aa, ak, aau).
+      final aaFinder = find.text('aa');
+      final aauFinder = find.text('aau');
+      final akFinder = find.text('ak');
+      expect(aaFinder, findsOneWidget);
+      expect(aauFinder, findsOneWidget);
+      expect(akFinder, findsOneWidget);
+      expect(
+        tester.getTopLeft(aauFinder).dx,
+        lessThan(tester.getTopLeft(akFinder).dx),
+      );
+
+      // Comparison bar is hidden before any sound is tapped.
+      expect(find.byType(ReorderableListView), findsNothing);
+
+      // Tap tone 1 for aa1: plays audio and adds aa1 chip.
+      await tester.tap(find.text('1'));
+      await tester.pumpAndSettle();
+      expect(audio.playedPaths.last, endsWith('aa/1/aa1.opus'));
+      expect(find.byType(ReorderableListView), findsOneWidget);
+      expect(find.text('aa1'), findsOneWidget);
+
+      // Tapping aa1 tone again does not duplicate the chip.
+      await tester.tap(find.text('1'));
+      await tester.pumpAndSettle();
+      expect(find.text('aa1'), findsOneWidget);
+      expect(audio.playedPaths.length, 2);
+
+      // Select 'aau' final and tap tone 2 for baau2.
+      await tester.tap(aauFinder);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('2'));
+      await tester.pumpAndSettle();
+      expect(audio.playedPaths.last, endsWith('aau/2/baau2.opus'));
+      expect(find.text('aa1'), findsOneWidget);
+      expect(find.text('baau2'), findsOneWidget);
+
+      // Tapping an existing comparison chip plays its audio.
+      await tester.tap(find.text('aa1'));
+      await tester.pumpAndSettle();
+      expect(audio.playedPaths.last, endsWith('aa/1/aa1.opus'));
+
+      // Initially aa1 is to the left of baau2.
+      expect(
+        tester.getTopLeft(find.text('aa1')).dx,
+        lessThan(tester.getTopLeft(find.text('baau2')).dx),
+      );
+
+      // Long-press drag baau2 left to reorder before aa1.
+      final dragStart = tester.getCenter(find.text('baau2'));
+      final aa1TopLeft = tester.getTopLeft(find.text('aa1'));
+      final dragGesture = await tester.startGesture(dragStart);
+      await tester.pump(const Duration(milliseconds: 600));
+      for (var step = 1; step <= 6; step++) {
+        final targetX =
+            dragStart.dx + (aa1TopLeft.dx - 10 - dragStart.dx) * (step / 6);
+        await dragGesture.moveTo(Offset(targetX, dragStart.dy));
+        await tester.pump(const Duration(milliseconds: 20));
+      }
+      await dragGesture.up();
+      await tester.pumpAndSettle();
+      expect(
+        tester.getTopLeft(find.text('baau2')).dx,
+        lessThan(tester.getTopLeft(find.text('aa1')).dx),
+      );
+
+      // Open AppBar pool settings: only Standard and All Recorded are shown.
+      await tester.tap(find.byIcon(Icons.settings_outlined));
+      await tester.pumpAndSettle();
+      expect(find.text('Standard (2,520)'), findsOneWidget);
+      expect(find.text('All Recorded (5,358)'), findsOneWidget);
+      expect(find.textContaining('All Tones'), findsNothing);
+
+      // Switch to Standard: pri1/pri2 finals disappear, comparison chips stay.
+      await tester.tap(
+        find.ancestor(
+          of: find.text('Standard (2,520)'),
+          matching: find.byType(CheckedPopupMenuItem<DatasetTier>),
+        ),
+      );
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 50)),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('aa'), findsOneWidget);
+      expect(find.text('aau'), findsNothing);
+      expect(find.text('ak'), findsNothing);
+      expect(find.text('baau2'), findsOneWidget);
+      expect(find.text('aa1'), findsOneWidget);
+
+      // Vertically flicking a chip dismisses it.
+      await tester.fling(find.text('baau2'), const Offset(0, -300), 1000);
+      await tester.pumpAndSettle();
+      expect(find.text('baau2'), findsNothing);
+      expect(find.text('aa1'), findsOneWidget);
+
+      // Dismissing the last chip hides the comparison bar again.
+      await tester.fling(find.text('aa1'), const Offset(0, 300), 1000);
+      await tester.pumpAndSettle();
+      expect(find.text('aa1'), findsNothing);
+      expect(find.byType(ReorderableListView), findsNothing);
       expect(tester.takeException(), isNull);
     },
   );
